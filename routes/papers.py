@@ -12,19 +12,19 @@ async def get_papers_needing_processing():
     """User-corpus papers with a PDF on disk but no sections extracted yet."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
+        # Start from the user-corpus ids (an ARRAY sub-select) so the planner probes
+        # the sections index per paper instead of scanning the whole sections table.
         rows = await conn.fetch("""
             SELECT p.id, p.corpus_id, p.source_id, p.title, p.abstract, p.metadata,
                    p.pdf_path, p.processed_text_path, p.submitted_date, p.source, p.created_at
             FROM papers p
-            LEFT JOIN sections s ON p.id = s.paper_id
-            WHERE p.pdf_path IS NOT NULL
-              AND s.id IS NULL
-              AND EXISTS (
-                  SELECT 1 FROM papers_corpora pc
-                  JOIN corpora c ON pc.corpus_id = c.id
-                  WHERE pc.paper_id = p.id
-                    AND c.name <> 'arxiv_papers'
-              )
+            WHERE p.id = ANY (ARRAY(
+                      SELECT pc.paper_id FROM papers_corpora pc
+                      JOIN corpora c ON pc.corpus_id = c.id
+                      WHERE c.name <> 'arxiv_papers'
+                  ))
+              AND p.pdf_path IS NOT NULL
+              AND NOT EXISTS (SELECT 1 FROM sections s WHERE s.paper_id = p.id)
             ORDER BY p.created_at DESC
             """)
         results = []
@@ -41,13 +41,17 @@ async def get_papers_needing_embeddings():
     """Papers with sections but no abstract embedding yet."""
     pool = await get_db_pool()
     async with pool.acquire() as conn:
+        # section_id IS NULL (always true for abstract embeddings) lets the planner use
+        # the small partial unique index instead of scanning the whole embeddings table.
         rows = await conn.fetch("""
-            SELECT DISTINCT p.id, p.corpus_id, p.source_id, p.title, p.abstract, p.metadata,
+            SELECT p.id, p.corpus_id, p.source_id, p.title, p.abstract, p.metadata,
                    p.pdf_path, p.processed_text_path, p.submitted_date, p.source, p.created_at
             FROM papers p
-            JOIN sections s ON p.id = s.paper_id
-            LEFT JOIN embeddings e ON p.id = e.paper_id AND e.type = 'abstract'
-            WHERE e.id IS NULL
+            WHERE NOT EXISTS (
+                      SELECT 1 FROM embeddings e
+                      WHERE e.paper_id = p.id AND e.type = 'abstract' AND e.section_id IS NULL
+                  )
+              AND EXISTS (SELECT 1 FROM sections s WHERE s.paper_id = p.id)
             ORDER BY p.created_at DESC
             """)
         results = []
