@@ -74,7 +74,7 @@ preprint-bot/
 │   ├── pipeline.py                # Main orchestration pipeline
 │   ├── api_client.py              # Async API client
 │   ├── config.py                  # Global configuration constants
-│   ├── download_arxiv_pdfs.py     # PDF downloading with rate limiting
+│   ├── download_pdfs.py           # PDF downloading with rate limiting
 │   ├── extract_grobid.py          # GROBID text extraction
 │   ├── embed_papers.py            # Sentence transformer embeddings
 │   ├── summarization_script.py    # Transformer and LLaMA summarization
@@ -207,6 +207,8 @@ cd grobid-0.8.0
 
 Verify: `curl http://localhost:8070/api/isalive` should return `true`
 
+The pipeline sends up to `GROBID_CONCURRENCY` PDFs to GROBID at once (default 4, set in the root `.env`). Each request keeps about one CPU core busy, so set it to roughly the core count of the machine running GROBID, and no higher than the `concurrency` setting in GROBID's `grobid.yaml`. In testing, GROBID used about 5 GB of memory with 4 requests at once.
+
 ### 5. Python Package Installation
 ```bash
 # Clone repository
@@ -283,6 +285,8 @@ DATABASE_PASSWORD=your_db_password
 API_BASE_URL=http://127.0.0.1:8000
 SYSTEM_USER_EMAIL=system@yourdomain.edu
 USER_AGENT=PreprintBot/1.0 (contact@yourdomain.edu)
+# Optional: parallel GROBID requests (default 4); see GROBID Setup
+GROBID_CONCURRENCY=4
 ```
 
 **Create `django_site/.env`** (Django runtime settings):
@@ -372,6 +376,8 @@ preprint_bot --date 2026-05-01
 preprint_bot --skip-download --skip-parse --skip-summarize
 ```
 
+If a server rejects a paper's PDF (bioRxiv and medRxiv rate-limit scripted downloads), the paper is still stored and recommended from its abstract. Each later run (unless it skips downloading, parsing or embedding) retries the PDFs of papers stored in the last 3 days (`FULLTEXT_RETRY_DAYS` in `pipeline.py`) that still have no sections; any that download are parsed, embedded and matched again, skipping profiles they were already recommended to.
+
 ## API Reference
 
 ### Users
@@ -423,6 +429,9 @@ Body: {
 # Get papers by corpus
 GET /papers/?corpus_id=1
 
+# Papers stored in the last N days that have a PDF URL but no sections
+GET /papers/missing-sections?corpus_id=1&days=3
+
 # Search similar papers
 POST /embeddings/search/similar
 Body: {
@@ -437,6 +446,9 @@ Body: {
 ```bash
 # Get recommendations for profile
 GET /recommendations/profile/{profile_id}?limit=50
+
+# Which of the given papers the profile has already been recommended
+GET /recommendations/profile/{profile_id}/paper-ids?paper_ids=1&paper_ids=2
 
 # Get recommendations with full paper details
 GET /recommendations/run/{run_id}/with-papers?limit=50
@@ -719,11 +731,14 @@ DEFAULT_MODEL_NAME = "all-mpnet-base-v2"  # Slower, 768 dims
 ```python
 # Downloads respect arXiv rate limits:
 # - 3 seconds between requests
-# - 100 requests per hour maximum
 # - Single connection only
 
+# A rejected download is retried up to 5 times, waiting 5, 10, 20 and 40 s
+# (plus jitter, or longer if the server sends Retry-After). After 3 papers in
+# a row fail, the rest of the run tries each paper once.
+
 # For 200 papers: ~10 minutes
-# For 1000 papers: ~50 minutes with automatic batching
+# For 1000 papers: ~50 minutes
 ```
 
 ## arXiv Integration
@@ -737,10 +752,10 @@ DEFAULT_MODEL_NAME = "all-mpnet-base-v2"  # Slower, 768 dims
 - Use respectful User-Agent header
 
 **Implementation:**
-- Automatic rate limiting with adaptive delays
-- Exponential backoff on 403/429/503 errors
+- Fixed 3-second delay between requests
+- Exponential backoff with jitter on 403/429/5xx errors, honoring `Retry-After`
 - Progress tracking with estimated time remaining
-- Automatic batching for large downloads (90 papers per batch)
+- PDFs that still fail are retried in the following runs (papers stored in the last 3 days)
 
 ### Publication Schedule
 
@@ -756,7 +771,11 @@ Run the pipeline daily at 1:30 AM after the arXiv RSS feed updates. See the syst
 The pipeline uses arXiv RSS feeds (primary) for daily runs and falls
 back to the arXiv search API with submission-window calculation for
 backfilling historical dates. The RSS approach automatically handles
-weekend gaps and holiday deferrals.
+weekend gaps and holiday deferrals. A feed is truncated at 2,000 entries,
+so one that reaches the cap is split into smaller feeds and refetched; each
+request also carries a unique query string so a cached copy of the previous
+announcement is never served. The pipeline warns when most fetched papers
+are already in the database, a sign of a stale feed.
 
 ## Database Operations
 
@@ -877,25 +896,17 @@ for i in range(0, len(papers), 100):
     process_batch(batch)
 ```
 
-**GROBID Timeouts:**
+**GROBID Timeouts or 503 errors:**
+GROBID answers 503 while all its workers are busy; the pipeline retries 5xx responses twice (after 5 s and 10 s) before giving up on a paper. Repeated timeouts or 503s usually mean `GROBID_CONCURRENCY` is higher than GROBID can serve: lower it, or raise `concurrency` in `grobid.yaml`. For very long PDFs, the per-request timeout is set in `extract_grobid.py`:
 ```python
-# Increase timeout in extract_grobid.py
 resp = requests.post(GROBID_URL, files=files, timeout=300)
-
-# Add retry logic
-for attempt in range(3):
-    try:
-        result = extract_grobid_sections(pdf)
-        break
-    except:
-        time.sleep(2 ** attempt)
 ```
 
-**arXiv Rate Limiting:**
+**PDF Download Rate Limiting:**
 ```
 Rate limited (HTTP 403/429/503)
 ```
-Solution: System automatically handles this with exponential backoff. If persistent, reduce `requests_per_hour` or increase `min_delay`.
+Solution: System automatically handles this with exponential backoff, and later runs retry PDFs that still failed. If persistent, increase `min_delay` or `max_retries` in `download_pdfs`.
 
 ## Development
 
