@@ -339,6 +339,18 @@ class RecommendationsViewTests(_RecTestBase):
         self.assertEqual(r["categories"], ["cs.AI"])
         self.assertNotIn("received_date", r)  # stripped during serialization
 
+    def test_today_is_the_site_date(self):
+        """Quick date presets count back from the same local date as received_iso."""
+        Profile.objects.create(user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]})
+        # 01:30 UTC on 12 Nov is still 11 Nov in America/New_York.
+        with patch(
+            "django.utils.timezone.now",
+            return_value=datetime(2026, 11, 12, 1, 30, tzinfo=timezone.utc),
+        ):
+            resp = self.client.get("/recommendations/")
+        self.assertEqual(resp.context["today_iso"], "2026-11-11")
+        self.assertContains(resp, "const TODAY = '2026-11-11';")
+
     def test_recs_json_received_date_serialization(self):
         pa = Profile.objects.create(
             user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]}

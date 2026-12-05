@@ -122,19 +122,14 @@ let currentPage = 1;
 const addedPapers = new Map();  /* paperId → Set of profileIds added this session */
 
 /* ── Date helpers ──────────────────────────────────── */
-function isoDate(d) {
-  // Use local date, not UTC, so "Today" matches the user's calendar day
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return y + '-' + m + '-' + day;
-}
+// Use the site's date, not the browser's, so "Today" matches the received dates
+const TODAY = '{{ today_iso }}';
 function daysAgo(n) {
-  const d = new Date();
-  d.setDate(d.getDate() - n);
-  return isoDate(d);
+  // Count in UTC so a DST change can't skip or repeat a day
+  const d = new Date(TODAY + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() - n);
+  return d.toISOString().slice(0, 10);
 }
-const TODAY = isoDate(new Date());
 const WEEK_AGO = daysAgo(7);
 const MONTH_AGO = daysAgo(30);
 

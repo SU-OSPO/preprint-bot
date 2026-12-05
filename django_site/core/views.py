@@ -1541,6 +1541,7 @@ def recommendations_view(request):
             "show_source_labels": multiple_sources_enabled(),
             "code_to_label_json": json.dumps(code_to_label_by_source()),
             "profiles_json": json.dumps([{"id": p.pk, "name": p.name} for p in profiles]),
+            "today_iso": timezone.localdate().isoformat(),
         },
     )
 
