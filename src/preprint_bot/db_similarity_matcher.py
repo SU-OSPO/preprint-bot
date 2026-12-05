@@ -72,7 +72,7 @@ async def run_similarity_matching(
 
     # Filter candidates by profile categories
     if candidate_ids and profile_categories:
-        papers = await api_client.get_papers_by_corpus(arxiv_corpus_id)
+        papers = await api_client.get_papers_by_corpus(arxiv_corpus_id, paper_ids=candidate_ids)
         papers_by_id = {p["id"]: p for p in papers}
 
         filtered = set()

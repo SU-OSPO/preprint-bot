@@ -173,6 +173,7 @@ async def get_papers(
     corpus_id: Optional[int] = Query(None),
     source_id: Optional[str] = Query(None),
     source: Optional[str] = Query(None),
+    paper_ids: Optional[List[int]] = Query(None),
 ):
     pool = await get_db_pool()
     async with pool.acquire() as conn:
@@ -199,16 +200,27 @@ async def get_papers(
                     """,
                     source_id,
                 )
-        elif corpus_id is not None:
+        elif corpus_id is not None or paper_ids is not None:
+            # Filter in SQL so callers that need a few papers don't download a whole corpus
+            conditions = []
+            params = []
+            if corpus_id is not None:
+                params.append(corpus_id)
+                conditions.append(
+                    "EXISTS (SELECT 1 FROM papers_corpora pc"
+                    f" WHERE pc.paper_id = p.id AND pc.corpus_id = ${len(params)})"
+                )
+            if paper_ids is not None:
+                params.append(paper_ids)
+                conditions.append(f"p.id = ANY(${len(params)}::bigint[])")
             rows = await conn.fetch(
-                """
-                SELECT DISTINCT p.id, p.corpus_id, p.source_id, p.title, p.abstract, p.metadata, p.pdf_path,
+                f"""
+                SELECT p.id, p.corpus_id, p.source_id, p.title, p.abstract, p.metadata, p.pdf_path,
                        p.processed_text_path, p.submitted_date, p.source, p.created_at
                 FROM papers p
-                JOIN papers_corpora pc ON p.id = pc.paper_id
-                WHERE pc.corpus_id = $1
+                WHERE {' AND '.join(conditions)}
                 """,
-                corpus_id,
+                *params,
             )
         else:
             rows = await conn.fetch("""

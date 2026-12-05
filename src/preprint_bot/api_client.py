@@ -3,7 +3,7 @@ from typing import List, Dict, Optional
 import datetime
 import asyncio
 
-# Chunk size for GETs that list paper_ids (embeddings, recommended paper ids) so
+# Chunk size for GETs that list paper_ids (papers, embeddings, recommended paper ids) so
 # the request URL stays well under the server's request-line length limit.
 _EMBED_ID_CHUNK = 200
 
@@ -194,10 +194,25 @@ class APIClient:
         response.raise_for_status()
         return response.json()
 
-    async def get_papers_by_corpus(self, corpus_id: int) -> List[Dict]:
-        response = await self.client.get(f"{self.base_url}/papers/?corpus_id={corpus_id}")
-        response.raise_for_status()
-        return response.json()
+    async def get_papers_by_corpus(self, corpus_id: int, paper_ids=None) -> List[Dict]:
+        """Papers in *corpus_id*, limited to *paper_ids* when given (empty yields none)."""
+        if paper_ids is None:
+            response = await self.client.get(
+                f"{self.base_url}/papers/", params={"corpus_id": corpus_id}
+            )
+            response.raise_for_status()
+            return response.json()
+
+        ids = sorted(paper_ids)
+        papers: List[Dict] = []
+        for i in range(0, len(ids), _EMBED_ID_CHUNK):
+            response = await self.client.get(
+                f"{self.base_url}/papers/",
+                params={"corpus_id": corpus_id, "paper_ids": ids[i : i + _EMBED_ID_CHUNK]},
+            )
+            response.raise_for_status()
+            papers.extend(response.json())
+        return papers
 
     async def get_papers_missing_sections(self, corpus_id: int, days: int) -> List[Dict]:
         """Papers in *corpus_id* stored in the last *days* days with a PDF URL but no sections."""

@@ -429,6 +429,9 @@ Body: {
 # Get papers by corpus
 GET /papers/?corpus_id=1
 
+# Only the given papers (repeat paper_ids; combinable with corpus_id)
+GET /papers/?corpus_id=1&paper_ids=10&paper_ids=11
+
 # Papers stored in the last N days that have a PDF URL but no sections
 GET /papers/missing-sections?corpus_id=1&days=3
 

@@ -229,6 +229,7 @@ class TestCandidateSelection:
         # First call is the user corpus, second is the restricted arXiv fetch.
         arxiv_call = client.get_embeddings_by_corpus.call_args_list[1]
         assert arxiv_call.kwargs["paper_ids"] == [10]
+        client.get_papers_by_corpus.assert_awaited_once_with(2, paper_ids={10})
 
     @pytest.mark.asyncio
     async def test_category_filter_does_not_match_across_sources(self):
