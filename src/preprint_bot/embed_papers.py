@@ -94,9 +94,7 @@ async def embed_and_store_papers(
 
     model = load_model(model_name)
 
-    papers = await api_client.get_papers_by_corpus(corpus_id)
-    if paper_ids is not None:
-        papers = [p for p in papers if p["id"] in paper_ids]
+    papers = await api_client.get_papers_by_corpus(corpus_id, paper_ids=paper_ids)
     print(f"  Papers to embed: {len(papers)}")
 
     if not papers:
