@@ -91,6 +91,13 @@ class RxivAddByIdTests(TestCase):
         self.assertIn("No valid bioRxiv IDs", resp.json()["error"])
         mock_get.assert_not_called()
 
+    @patch("requests.get")
+    def test_malformed_url_is_not_a_valid_id(self, mock_get):
+        resp = self._ajax_add(f"https://www.biorxiv.org]/content/{DOI}v1", "biorxiv")
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("No valid bioRxiv IDs", resp.json()["error"])
+        mock_get.assert_not_called()
+
     def test_add_tab_offers_both_rxiv_servers(self):
         resp = self.client.get("/profiles/")
         self.assertContains(resp, 'data-tab="byid-')

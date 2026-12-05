@@ -77,6 +77,9 @@ def test_normalize_id_accepts_the_old_prefix_and_numeric_ids():
         "10.64898/not-a-doi",
         "https://www.medrxiv.org/content/10.64898/2026.10.25.26312345v1",  # the other server
         "https://example.com/content/10.64898/2026.10.25.761658",
+        # urlparse raises ValueError ("Invalid IPv6 URL") on a stray bracket
+        "https://www.biorxiv.org]/content/10.64898/2026.10.25.761658",
+        "https://doi.org]/10.64898/2026.10.25.761658",
     ],
 )
 def test_normalize_id_rejects_everything_else(raw):

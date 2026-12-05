@@ -131,7 +131,10 @@ class RxivSource(PreprintSource):
         if token.lower().startswith("doi:"):
             token = token[len("doi:") :].strip()
         if re.match(r"^https?://", token, flags=re.IGNORECASE):
-            url = urlparse(token)
+            try:
+                url = urlparse(token)
+            except ValueError:  # e.g. a stray bracket: "Invalid IPv6 URL"
+                return None
             host = url.netloc.lower().removeprefix("www.")
             site_host = urlparse(self._site).netloc.removeprefix("www.")
             if host in ("doi.org", "dx.doi.org"):
