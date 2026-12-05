@@ -389,12 +389,12 @@ async function addPapersById(items, addUrl, profileId, progressEl, submitBtn, fo
         if (cb) { cb.checked = true; cb.disabled = true; }
         if (box) updateSelectionCount(box);
       } else {
-        errors.add(aid);
+        errors.add(key);
         logEl.innerHTML += '<div style="color:var(--danger);">&#10007; ' + esc(aid) + ': ' + esc(data.error || 'Unknown error') + '</div>';
         logEl.scrollTop = logEl.scrollHeight;  /* auto-scroll to latest */
       }
     } catch (err) {
-      errors.add(aid);
+      errors.add(key);
       logEl.innerHTML += '<div style="color:var(--danger);">&#10007; ' + esc(aid) + ': ' + esc(String(err)) + '</div>';
       logEl.scrollTop = logEl.scrollHeight;  /* auto-scroll to latest */
     }
