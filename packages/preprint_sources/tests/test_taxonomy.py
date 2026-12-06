@@ -1,4 +1,7 @@
-"""Tests for arXiv, bioRxiv and medRxiv taxonomy data (well-formedness, not exact contents)."""
+"""Tests for the arXiv, bioRxiv, medRxiv and SocArXiv taxonomies.
+
+They check well-formedness, not exact contents.
+"""
 
 from preprint_sources.taxonomies.arxiv import (
     ARXIV_CATEGORY_TREE,
@@ -18,6 +21,12 @@ from preprint_sources.taxonomies.medrxiv import (
     MEDRXIV_LEAF_CODES,
 )
 from preprint_sources.taxonomies.medrxiv import label_for as medrxiv_label_for
+from preprint_sources.taxonomies.socarxiv import (
+    SOCARXIV_CATEGORY_TREE,
+    SOCARXIV_CODE_TO_LABEL,
+    SOCARXIV_LEAF_CODES,
+)
+from preprint_sources.taxonomies.socarxiv import label_for as socarxiv_label_for
 
 
 def _iter_nodes(nodes):
@@ -117,3 +126,52 @@ def test_medrxiv_known_codes_present():
 
 def test_medrxiv_label_for_unknown_returns_code():
     assert medrxiv_label_for("zzz.nope") == "zzz.nope"
+
+
+def test_socarxiv_every_node_has_label_and_value():
+    for node in _iter_nodes(SOCARXIV_CATEGORY_TREE):
+        assert "label" in node and node["label"]
+        assert "value" in node and node["value"]
+
+
+def test_socarxiv_no_duplicate_leaf_values():
+    leaves = list(_leaf_values(SOCARXIV_CATEGORY_TREE))
+    assert len(leaves) == len(set(leaves))
+
+
+def test_socarxiv_leaf_codes_nonempty_and_labeled():
+    assert SOCARXIV_LEAF_CODES
+    for code in SOCARXIV_LEAF_CODES:
+        assert code in SOCARXIV_CODE_TO_LABEL
+        assert socarxiv_label_for(code) == SOCARXIV_CODE_TO_LABEL[code]
+
+
+def test_socarxiv_label_for_unknown_returns_code():
+    assert socarxiv_label_for("zzz.nope") == "zzz.nope"
+
+
+def _socarxiv_parents():
+    return [node for node in _iter_nodes(SOCARXIV_CATEGORY_TREE) if node.get("children")]
+
+
+def test_socarxiv_every_parent_starts_with_its_all_leaf():
+    """Papers that stop at a parent subject are matched only by (all) leaves."""
+    parents = _socarxiv_parents()
+    assert parents
+    for node in parents:
+        first = node["children"][0]
+        assert first == {"label": node["label"] + " (all)", "value": node["value"]}
+
+
+def test_socarxiv_parent_label_has_no_all_suffix():
+    """label_for names a parent plainly; "(all)" belongs only on the picker's checkbox."""
+    parents = _socarxiv_parents()
+    assert parents
+    for node in parents:
+        assert socarxiv_label_for(node["value"]) == node["label"]
+
+
+def test_socarxiv_values_have_no_commas():
+    """The profile form splits the selected values on commas."""
+    for node in _iter_nodes(SOCARXIV_CATEGORY_TREE):
+        assert "," not in node["value"]
