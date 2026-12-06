@@ -116,7 +116,9 @@ def leaf_codes_by_source() -> Dict[str, set]:
 def code_to_label_by_source() -> Dict[str, Dict[str, str]]:
     """Category code to human label, nested per source."""
     return {
-        src.name: {node["value"]: node["label"] for node in _walk(src.category_tree())}
+        src.name: {
+            node["value"]: src.label_for(node["value"]) for node in _walk(src.category_tree())
+        }
         for src in enabled_sources()
     }
 

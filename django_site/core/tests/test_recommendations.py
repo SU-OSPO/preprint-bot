@@ -1,10 +1,12 @@
 """Tests for _query_profile_recommendations and recommendations_view."""
 
 import json
+import os
 from datetime import date, datetime, timezone
 from unittest.mock import patch
 
 from django.test import TestCase
+from preprint_sources import all_source_names, get_source
 
 from core.models import (
     Corpus,
@@ -342,6 +344,19 @@ class RecommendationsViewTests(_RecTestBase):
         with patch("core.sources.enabled_names", return_value=["arxiv", "biorxiv"]):
             resp = self.client.get("/recommendations/")
         self.assertTrue(resp.context["show_source_labels"])
+
+    def test_paper_tags_name_every_code_as_label_for_does(self):
+        """A parent's id is also its (all) leaf's value; a paper's tag names the subject."""
+        Profile.objects.create(user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]})
+        names = all_source_names()
+        with patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": ",".join(names)}):
+            resp = self.client.get("/recommendations/")
+        labels = json.loads(resp.context["code_to_label_json"])
+        self.assertEqual(sorted(labels), sorted(names))
+        for name in names:
+            src = get_source(name)
+            for code, label in labels[name].items():
+                self.assertEqual(label, src.label_for(code), f"{name}:{code}")
 
     def test_selected_profile_filters_recs(self):
         pa = Profile.objects.create(
