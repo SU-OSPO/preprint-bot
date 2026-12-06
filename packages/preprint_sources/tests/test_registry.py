@@ -10,6 +10,7 @@ from preprint_sources import (
     BiorxivSource,
     MedrxivSource,
     PreprintSource,
+    SocarxivSource,
     all_source_names,
     enabled_names,
     enabled_sources,
@@ -41,6 +42,10 @@ def test_medrxiv_is_registered():
 
 def test_get_medrxiv_returns_instance():
     assert isinstance(get_source("medrxiv"), MedrxivSource)
+
+
+def test_get_socarxiv_returns_instance():
+    assert isinstance(get_source("socarxiv"), SocarxivSource)
 
 
 def test_get_unknown_source_raises():
@@ -112,7 +117,7 @@ def test_demo_source_is_absent_by_default(monkeypatch, reimport_registry):
 def test_demo_source_registers_when_requested(monkeypatch, reimport_registry):
     monkeypatch.setenv("PREPRINT_ENABLED_SOURCES", "arxiv,demo")
     ps = reimport_registry()
-    assert ps.all_source_names() == ["arxiv", "biorxiv", "medrxiv", "demo"]
+    assert ps.all_source_names() == ["arxiv", "biorxiv", "medrxiv", "socarxiv", "demo"]
     assert ps.enabled_names() == ["arxiv", "demo"]
 
     demo = ps.get_source("demo")

@@ -18,11 +18,13 @@ from .arxiv import ArxivSource
 from .base import PreprintSource
 from .biorxiv import BiorxivSource
 from .medrxiv import MedrxivSource
+from .socarxiv import SocarxivSource
 
 _CLASSES: Dict[str, Type[PreprintSource]] = {
     "arxiv": ArxivSource,
     "biorxiv": BiorxivSource,
     "medrxiv": MedrxivSource,
+    "socarxiv": SocarxivSource,
 }
 
 _DEMO_NAME = "demo"

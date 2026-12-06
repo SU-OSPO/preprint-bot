@@ -8,6 +8,7 @@ from .arxiv import ArxivSource
 from .base import PaperEntry, PreprintSource
 from .biorxiv import BiorxivSource
 from .medrxiv import MedrxivSource
+from .socarxiv import SocarxivSource
 from .registry import (
     all_source_names,
     enabled_names,
@@ -23,6 +24,7 @@ __all__ = [
     "ArxivSource",
     "BiorxivSource",
     "MedrxivSource",
+    "SocarxivSource",
     "all_source_names",
     "get_source",
     "enabled_names",
