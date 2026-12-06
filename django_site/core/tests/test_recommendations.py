@@ -1,10 +1,12 @@
 """Tests for _query_profile_recommendations and recommendations_view."""
 
 import json
+import os
 from datetime import date, datetime, timezone
 from unittest.mock import patch
 
 from django.test import TestCase
+from preprint_sources import all_source_names, get_source
 
 from core.models import (
     Corpus,
@@ -342,6 +344,47 @@ class RecommendationsViewTests(_RecTestBase):
         with patch("core.sources.enabled_names", return_value=["arxiv", "biorxiv"]):
             resp = self.client.get("/recommendations/")
         self.assertTrue(resp.context["show_source_labels"])
+
+    def test_paper_tags_name_every_code_as_label_for_does(self):
+        """A parent's id is also its (all) leaf's value; a paper's tag names the subject."""
+        Profile.objects.create(user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]})
+        names = all_source_names()
+        with patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": ",".join(names)}):
+            resp = self.client.get("/recommendations/")
+        labels = json.loads(resp.context["code_to_label_json"])
+        self.assertEqual(sorted(labels), sorted(names))
+        for name in names:
+            src = get_source(name)
+            for code, label in labels[name].items():
+                self.assertEqual(label, src.label_for(code), f"{name}:{code}")
+
+    def test_tags_show_only_the_subjects_the_author_chose(self):
+        """Categories keep every subject on every path for matching; tags drop the implied ones."""
+        education = "5a8c80f6c698300375c76d4e"  # a path that stops at a parent
+        sbs = "5a8c80f7c698300375c76d84"  # Social and Behavioral Sciences
+        sociology = "5a8c80fac698300375c76e20"
+        migration = "5a8c80fac698300375c76e22"  # International Migration, under Sociology
+        cats = [education, sbs, sociology, migration]
+        profile = Profile.objects.create(
+            user=self.user, name="A", source_categories={"socarxiv": [sociology]}
+        )
+        paper = _make_paper("6h3fz", "P", categories=cats, source="socarxiv")
+        self._rec(self._run_for(profile), paper, 0.8)
+        with patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": "arxiv,socarxiv"}):
+            resp = self.client.get("/recommendations/")
+        (rec,) = json.loads(resp.context["recs_json"])
+        self.assertEqual(rec["tag_codes"], [education, migration])
+        self.assertEqual(rec["categories"], cats)
+
+    def test_tags_keep_every_arxiv_code(self):
+        """arXiv papers carry no parent codes, so nothing is dropped."""
+        profile = Profile.objects.create(
+            user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]}
+        )
+        paper = _make_paper("2301.00001", "P", categories=["cs.AI", "math.ST"])
+        self._rec(self._run_for(profile), paper, 0.8)
+        (rec,) = json.loads(self.client.get("/recommendations/").context["recs_json"])
+        self.assertEqual(rec["tag_codes"], ["cs.AI", "math.ST"])
 
     def test_selected_profile_filters_recs(self):
         pa = Profile.objects.create(
