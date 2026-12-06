@@ -17,8 +17,10 @@ src/preprint_sources/
   rxiv.py            # RxivSource, shared by bioRxiv and medRxiv
   biorxiv.py         # BiorxivSource
   medrxiv.py         # MedrxivSource
+  osf_preprints.py   # OsfPreprintSource, shared by OSF-hosted servers
+  socarxiv.py        # SocarxivSource
   demo.py            # DemoSource (development only; see below)
-  taxonomies/        # per-source category trees (arxiv.py, biorxiv.py, medrxiv.py)
+  taxonomies/        # per-source category trees (arxiv.py, biorxiv.py, medrxiv.py, socarxiv.py)
   registry.py        # name -> class, enabled_sources()
   settings.py        # USER_AGENT (env-overridable)
 ```
