@@ -143,7 +143,11 @@ def most_specific_codes(codes: List[str], ancestors: Dict[str, frozenset]) -> Li
     """*codes* minus those implied by a more specific code in the same list.
 
     A paper's categories hold every subject on its paths, so that a parent's
-    (all) leaf matches it; its tags show only the subjects it was filed under.
+    (all) leaf matches it. Its tags show only the last subject of each path,
+    and those are the codes kept here: OSF stores a paper's subjects as one set
+    and returns a path for each subject with nothing below it in the set, so a
+    parent filed together with a subject below it has no path of its own.
+
     Order is kept, and a code not in the tree is kept as is.
     """
     implied = set().union(*(ancestors.get(code, ()) for code in codes))
