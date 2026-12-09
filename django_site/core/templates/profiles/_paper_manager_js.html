@@ -2,9 +2,11 @@
 {# Server values for the paper manager; the logic lives in the static JS. #}
 {# `sources` maps a source name to its label and its request spacing, so the #}
 {# add loop paces itself per source instead of hardcoding arXiv's 3s. #}
+{# `loginUrl` lets the JS recognise a request redirected by an expired login. #}
 <script>
   window.PAPER_MANAGER = {
     scriptPrefix: "{{ SCRIPT_PREFIX|escapejs }}",
+    loginUrl: "{% url 'login' %}",
     perPage: {{ search_per_page|default:10 }},
     sources: {
       {% for s in paper_sources %}"{{ s.name|escapejs }}": {label: "{{ s.label|escapejs }}", delayMs: {{ s.delay_ms|default:0 }}, canAdd: {{ s.supports_add_by_id|yesno:"true,false" }}}{% if not forloop.last %},{% endif %}
