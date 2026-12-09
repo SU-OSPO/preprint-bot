@@ -11,7 +11,7 @@ Scope guards:
   * Only rows the pipeline stored are filled in; they carry
     ``metadata["published"]``. Papers added by DOI are dated on their real
     posting day and have no such key.
-  * Rows that already have ``posted`` are left alone.
+  * Rows that already have a ``posted`` key, whatever its value, are left alone.
   * Only rows at exactly midnight Eastern Time are filled in, the only shape
     the pipeline ever wrote for these sources.
   * ``submitted_date`` itself is not changed.
@@ -30,8 +30,9 @@ def backfill_posted(apps, schema_editor):
     Paper = apps.get_model("core", "Paper")
     rows = Paper.objects.filter(source__in=_SOURCES, submitted_date__isnull=False)
     for paper in rows.only("id", "metadata", "submitted_date").iterator():
-        metadata = paper.metadata if isinstance(paper.metadata, dict) else {}
-        if metadata.get("posted") or "published" not in metadata:
+        metadata = paper.metadata
+        # Non-dict metadata (or none) can't be a pipeline row, so it is left as it is.
+        if not isinstance(metadata, dict) or "posted" in metadata or "published" not in metadata:
             continue
         local = paper.submitted_date.astimezone(_EASTERN)
         if local.time() != time():

@@ -54,6 +54,9 @@ class BackfillRxivPostedTests(TestCase):
             _paper("b", "biorxiv", _et_midnight(2026, 10, 27), {"published": "x", "posted": "x"}),
             _paper("c", "biorxiv", datetime(2026, 10, 27, 12, 0, tzinfo=ET), {"published": "x"}),
             _paper("d", "medrxiv", None, {"published": "x"}),
+            _paper("f", "biorxiv", _et_midnight(2026, 10, 27), {"published": "x", "posted": None}),
+            _paper("g", "biorxiv", _et_midnight(2026, 10, 27), ["not", "a", "dict"]),
+            _paper("h", "biorxiv", _et_midnight(2026, 10, 27), None),
             # Added by DOI: dated on the real posting day, with no "published" key.
             _paper("e", "biorxiv", _et_midnight(2026, 10, 26), {"categories": [], "authors": []}),
         ]
