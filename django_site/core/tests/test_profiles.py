@@ -277,6 +277,13 @@ class ProfileCRUDTests(TestCase):
         profile.refresh_from_db()
         self.assertEqual(profile.source_categories, {"arxiv": ["cs.AI"], "demo": ["neuro"]})
 
+    def test_edit_page_invites_server_recommendations(self):
+        self.client.post("/profiles/create/", self._valid_profile_data())
+        profile = Profile.objects.get(user=self.user)
+        resp = self.client.get(f"/profiles/{profile.pk}/edit/")
+        self.assertContains(resp, "Looking for another server?")
+        self.assertContains(resp, f'href="mailto:{resp.context["SUPPORT_EMAIL"]}?subject=')
+
     def test_edit_rerender_does_not_override_submitted_categories(self):
         """A failed POST must not reseed the picker from the stored profile.
 
