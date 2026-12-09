@@ -24,6 +24,7 @@ Preprint Bot addresses the challenge of information discovery in academic resear
 ### User Features
 - **Profile Management**: Create profiles with categories, frequency, and thresholds
 - **Paper Upload**: Upload personal papers (PDFs) organized by profile
+- **Add by ID**: Add papers to a profile by arXiv ID, or by bioRxiv/medRxiv DOI or URL
 - **Smart Filtering**: Filter recommendations by date, score, and categories
 - **Email Digests**: Automated email notifications with top recommendations
 
@@ -83,13 +84,15 @@ preprint-bot/
 ├── packages/preprint_sources/     # Preprint server adapters, shared by pipeline and Django
 │   └── src/preprint_sources/      # See packages/preprint_sources/README.md
 │       ├── base.py                # PaperEntry dataclass + PreprintSource ABC
-│       ├── arxiv.py               # arXiv RSS source (+ API fallback)
+│       ├── search.py              # SearchProvider ABC (one search can span several sources)
+│       ├── arxiv.py               # arXiv RSS source (+ API fallback) and search provider
 │       ├── rxiv.py                # Shared base for bioRxiv and medRxiv
 │       ├── biorxiv.py             # bioRxiv source
 │       ├── medrxiv.py             # medRxiv source
 │       ├── osf_preprints.py       # Shared base for OSF-hosted servers
 │       ├── socarxiv.py            # SocArXiv source
-│       ├── registry.py            # Source registry + PREPRINT_ENABLED_SOURCES
+│       ├── europepmc.py           # Europe PMC search provider (bioRxiv + medRxiv)
+│       ├── registry.py            # Source + search provider registry, PREPRINT_ENABLED_SOURCES
 │       └── taxonomies/            # Per-source category trees
 ├── tests/                         # Pytest test suite
 │   ├── conftest.py                # Shared fixtures
@@ -337,6 +340,8 @@ export PREPRINT_ENABLED_SOURCES=arxiv,biorxiv,medrxiv
   ```
 
 Turning a source off keeps profiles' selections for it; the pipeline logs and skips them until the source is turned back on.
+
+Search follows the same setting: the add-paper **Search** tab offers each search provider that covers at least one enabled source (arXiv's own search for arXiv, and Europe PMC for bioRxiv and medRxiv), and shows only results from enabled sources.
 
 ## Usage
 
