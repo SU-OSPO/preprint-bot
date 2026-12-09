@@ -61,6 +61,10 @@ class ArxivSource(PreprintSource):
         return "arXiv"
 
     @property
+    def date_label(self) -> str:
+        return "Announced"
+
+    @property
     def request_delay_seconds(self) -> float:
         return _REQUEST_DELAY_SECONDS
 
