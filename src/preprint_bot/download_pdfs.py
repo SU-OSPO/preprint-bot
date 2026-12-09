@@ -145,11 +145,17 @@ def download_pdfs(
 
                 r = requests.get(pdf_url, headers=HEADERS, timeout=30)
 
-                if r.status_code == 200 and "application/pdf" in r.headers.get("Content-Type", ""):
+                # Every PDF starts with "%PDF-", so we check this instead of the content type,
+                # because some servers (e.g. OSF preprints) serve PDFs as application/octet-stream.
+                if r.status_code == 200 and r.content.startswith(b"%PDF-"):
                     with open(pdf_path, "wb") as f:
                         f.write(r.content)
                     stats["downloaded"] += 1
                     success = True
+                    break
+
+                if r.status_code == 200:
+                    tqdm.write(f"  File for {source_id} is not a PDF, not retrying")
                     break
 
                 if r.status_code not in RETRYABLE_STATUSES:
