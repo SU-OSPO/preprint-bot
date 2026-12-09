@@ -132,7 +132,8 @@ def _entry_from_record(record: dict, provider: str, source: str) -> Optional[Pap
     # date_published is UTC without an offset. Papers reach the daily run
     # the day after (Eastern Time), so date them with that day, as for bioRxiv.
     published = datetime.fromisoformat(attrs["date_published"]).replace(tzinfo=timezone.utc)
-    run_day = published.astimezone(_EASTERN).date() + timedelta(days=1)
+    posted = published.astimezone(_EASTERN).date()
+    run_day = posted + timedelta(days=1)
 
     file = (record["relationships"].get("primary_file") or {}).get("data")
     return PaperEntry(
@@ -146,6 +147,6 @@ def _entry_from_record(record: dict, provider: str, source: str) -> Optional[Pap
         categories=list(dict.fromkeys(node["id"] for path in attrs["subjects"] for node in path)),
         published=datetime.combine(run_day, time(), _EASTERN).isoformat(),
         source=source,
-        # published is shifted to the run day, so keep OSF's own UTC time too.
-        metadata={"posted": attrs["date_published"]},
+        # published is shifted to the run day, so keep the posting day too, as for bioRxiv.
+        metadata={"posted": posted.isoformat()},
     )

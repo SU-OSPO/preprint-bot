@@ -58,7 +58,7 @@ def test_entry_from_first_version():
         categories=["parent", "child"],
         published="2026-11-25T00:00:00-05:00",
         source="socarxiv",
-        metadata={"posted": "2026-11-24T15:00:00.000000"},
+        metadata={"posted": "2026-11-24"},
     )
 
 
@@ -67,12 +67,12 @@ def test_revision_is_skipped():
 
 
 def test_evening_post_is_dated_by_its_eastern_day():
-    """00:52 UTC on Nov 30 is still Nov 29 in New York, so the paper is dated Nov 30, not Dec 1."""
+    """00:52 UTC on Nov 30 is still Nov 29 in New York: posted Nov 29, dated with the Nov 30 run."""
     entry = _entry_from_record(
         _record(date_published="2026-11-30T00:52:36.817038"), "socarxiv", "socarxiv"
     )
     assert entry.published == "2026-11-30T00:00:00-05:00"
-    assert entry.metadata["posted"] == "2026-11-30T00:52:36.817038"
+    assert entry.metadata["posted"] == "2026-11-29"
 
 
 def test_categories_hold_every_subject_on_every_path_once():
