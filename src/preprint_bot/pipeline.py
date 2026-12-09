@@ -260,7 +260,7 @@ async def store_fetched_papers(
 
     if not skip_parse and pending:
         print("\nParsing PDFs with GROBID...")
-        await _parse_and_store_sections(api_client, corpus["id"], pending)
+        await _parse_and_store_sections(api_client, corpus["id"], pending_ids)
 
     return corpus["id"], paper_ids, pending_ids, stored_count
 
@@ -291,16 +291,13 @@ def _papers_matching(papers: List[dict], entries: List[PaperEntry]) -> List[dict
     return [p for p in papers if (p.get("source"), p.get("source_id")) in keys]
 
 
-async def _parse_and_store_sections(
-    api_client: APIClient, corpus_id: int, entries: List[PaperEntry]
-):
+async def _parse_and_store_sections(api_client: APIClient, corpus_id: int, paper_ids: set[int]):
     """Run GROBID on each paper's PDF and store sections directly to DB.
 
     Unlike the old process_folder → _output.txt → store_sections flow,
     this goes straight from GROBID's structured output to the database.
     """
-    papers = await api_client.get_papers_by_corpus(corpus_id)
-    papers = _papers_matching(papers, entries)
+    papers = await api_client.get_papers_by_corpus(corpus_id, paper_ids=paper_ids)
     await _parse_papers(api_client, papers)
 
 
@@ -421,11 +418,10 @@ async def summarize_papers(
     paper_ids: set[int] | None = None,
 ):
     print(f"\nGenerating summaries using {type(summarizer).__name__}...")
-    papers = await api_client.get_papers_by_corpus(corpus_id)
+    papers = await api_client.get_papers_by_corpus(corpus_id, paper_ids=paper_ids)
     papers = _papers_matching(papers, entries)
 
     if paper_ids is not None:
-        papers = [p for p in papers if p["id"] in paper_ids]
         print(f"  Filtered to {len(papers)} papers")
 
     if not papers:
