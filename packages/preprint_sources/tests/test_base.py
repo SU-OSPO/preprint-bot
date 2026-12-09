@@ -65,6 +65,7 @@ def test_optional_capabilities_default_off():
     src = _Minimal()
     assert src.supports_add_by_id() is False
     assert src.label_for("code") == "code"
+    assert src.date_label == "Posted"
 
 
 async def test_optional_methods_raise_not_implemented():
