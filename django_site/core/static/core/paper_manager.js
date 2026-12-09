@@ -1,4 +1,23 @@
 const SCRIPT_PREFIX = (window.PAPER_MANAGER && window.PAPER_MANAGER.scriptPrefix) || '';
+const LOGIN_URL = (window.PAPER_MANAGER && window.PAPER_MANAGER.loginUrl) || '';
+const SESSION_EXPIRED = 'Your session has expired. Please log in again.';
+
+/* Parse a JSON response. An expired login is redirected to the login page,
+   and an error page is HTML, so report those instead of a JSON parse error. */
+function readJson(r) {
+  if (LOGIN_URL && r.redirected
+      && new URL(r.url).pathname === new URL(LOGIN_URL, location.href).pathname) {
+    return Promise.reject(new Error(SESSION_EXPIRED));
+  }
+  if (!(r.headers.get('Content-Type') || '').includes('application/json')) {
+    return Promise.reject(new Error('Request failed (HTTP ' + r.status + ').'));
+  }
+  return r.json();
+}
+
+function errorText(err) {
+  return (err && err.message) || String(err);
+}
 /* ── Tab switching ──────────────────────────────────── */
 document.querySelectorAll('.tab-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -99,12 +118,12 @@ function doSearch(btn) {
   fetch(url, { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
     .then(r => {
       if (!r.ok && r.status === 429) {
-        return r.json().then(d => { throw new Error(d.error || 'Rate limited. Please wait and try again.'); });
+        return readJson(r).then(d => { throw new Error(d.error || 'Rate limited. Please wait and try again.'); });
       }
       if (!r.ok) {
-        return r.json().then(d => { throw new Error(d.error || 'Search failed.'); });
+        return readJson(r).then(d => { throw new Error(d.error || 'Search failed.'); });
       }
-      return r.json();
+      return readJson(r);
     })
     .then(data => {
       spinner.style.display = 'none';
@@ -138,7 +157,7 @@ function doSearch(btn) {
     .catch(err => {
       spinner.style.display = 'none';
       btn.disabled = false;
-      box.innerHTML = '<p style="color:var(--danger);">' + esc(String(err)) + '</p>';
+      box.innerHTML = '<p style="color:var(--danger);">' + esc(errorText(err)) + '</p>';
     });
 }
 
@@ -162,13 +181,17 @@ function renderSearchResults(box) {
     html += ' &middot; ' + addedResults.length + ' already in profile';
   }
   html += '<span class="sel-count"></span>';
-  html += '</span>'
-    + '<div style="display:flex;gap:.4rem;">'
-    + '<button type="button" class="btn btn-sm" onclick="togglePageCb(this,true)">Select Page</button>'
-    + '<button type="button" class="btn btn-sm" onclick="toggleAllCb(this,true)" data-action="select-all">Select All ('
-    + addableCount(box) + ')</button>'
-    + '<button type="button" class="btn btn-sm" onclick="toggleAllCb(this,false)">Deselect All</button>'
-    + '</div></div>';
+  html += '</span>';
+  /* Selection controls only when results can be added (see the add button below) */
+  if (addUrl) {
+    html += '<div style="display:flex;gap:.4rem;">'
+      + '<button type="button" class="btn btn-sm" onclick="togglePageCb(this,true)">Select Page</button>'
+      + '<button type="button" class="btn btn-sm" onclick="toggleAllCb(this,true)" data-action="select-all">Select All ('
+      + addableCount(box) + ')</button>'
+      + '<button type="button" class="btn btn-sm" onclick="toggleAllCb(this,false)">Deselect All</button>'
+      + '</div>';
+  }
+  html += '</div>';
 
   /* main results form */
   const profileId = box.closest('.paper-tabs').dataset.profile;
@@ -336,6 +359,7 @@ async function addPapersById(items, addUrl, profileId, progressEl, submitBtn, fo
   const total = items.length;
   let successCount = 0;
   let errors = new Set();
+  let expired = false;
 
   /* get persistent state refs for search-tab checkbox updates */
   const textarea = form.querySelector('textarea[name="source_ids"]');
@@ -376,7 +400,7 @@ async function addPapersById(items, addUrl, profileId, progressEl, submitBtn, fo
         body: 'source_ids=' + encodeURIComponent(aid)
               + '&source=' + encodeURIComponent(source),
       });
-      const data = await r.json();
+      const data = await readJson(r);
       if (data.ok && data.paper) {
         successCount++;
         addPaperToList(profileId, data.paper);
@@ -395,8 +419,10 @@ async function addPapersById(items, addUrl, profileId, progressEl, submitBtn, fo
       }
     } catch (err) {
       errors.add(key);
-      logEl.innerHTML += '<div style="color:var(--danger);">&#10007; ' + esc(aid) + ': ' + esc(String(err)) + '</div>';
+      logEl.innerHTML += '<div style="color:var(--danger);">&#10007; ' + esc(aid) + ': ' + esc(errorText(err)) + '</div>';
       logEl.scrollTop = logEl.scrollHeight;  /* auto-scroll to latest */
+      /* every later request would be redirected to the login page too */
+      if (err.message === SESSION_EXPIRED) { expired = true; break; }
     }
 
     /* update progress bar */
@@ -416,6 +442,7 @@ async function addPapersById(items, addUrl, profileId, progressEl, submitBtn, fo
   if (errors.size > 0) {
     summary += ' ' + errors.size + ' failed.';
   }
+  if (expired) summary += ' ' + SESSION_EXPIRED;
   textEl.innerHTML = '<strong>' + summary + '</strong>';
 
   /* re-enable submit */
@@ -491,7 +518,7 @@ function deletePaper(btn, url) {
   })
     .then(r => {
       if (!r.ok) throw new Error('Delete failed');
-      return r.json();
+      return readJson(r);
     })
     .then(() => {
       /* capture references before removing from DOM */
@@ -514,9 +541,9 @@ function deletePaper(btn, url) {
         }
       }
     })
-    .catch(() => {
+    .catch(err => {
       btn.disabled = false;
-      alert('Failed to remove paper. Please try again.');
+      alert(err.message === SESSION_EXPIRED ? SESSION_EXPIRED : 'Failed to remove paper. Please try again.');
     });
 }
 
@@ -614,7 +641,7 @@ function doSearchExisting(btn) {
 
   fetch(btn.dataset.url + '?title=' + encodeURIComponent(title),
         { headers: { 'X-Requested-With': 'XMLHttpRequest' } })
-    .then(r => r.json())
+    .then(readJson)
     .then(data => {
       spinner.style.display = 'none';
       btn.disabled = false;
@@ -637,10 +664,11 @@ function doSearchExisting(btn) {
 
       renderExistingResults(box);
     })
-    .catch(() => {
+    .catch(err => {
       spinner.style.display = 'none';
       btn.disabled = false;
-      box.innerHTML = '<p style="color:var(--danger);">Search failed.</p>';
+      const msg = err.message === SESSION_EXPIRED ? SESSION_EXPIRED : 'Search failed.';
+      box.innerHTML = '<p style="color:var(--danger);">' + esc(msg) + '</p>';
     });
 }
 
@@ -807,6 +835,7 @@ async function addExistingPapers(btn) {
   let successCount = 0;
   let alreadyCount = 0;
   let errors = new Set();
+  let expired = false;
 
   const profileId = box.closest('.paper-tabs').dataset.profile;
   const titles = new Map(box._newResults.map(r => [String(r.id), r.title]));
@@ -846,7 +875,7 @@ async function addExistingPapers(btn) {
       });
       /* unlike add-by-id, a refused paper comes back as a 404 page, not JSON */
       if (!r.ok) throw new Error('HTTP ' + r.status);
-      const data = await r.json();
+      const data = await readJson(r);
       if (!(data.ok && data.paper)) throw new Error(data.error || 'Unknown error');
 
       /* added:false means it was already in this profile: listing it again
@@ -868,8 +897,10 @@ async function addExistingPapers(btn) {
       updateExistingSelectionCount(box);
     } catch (err) {
       errors.add(id);
-      logEl.innerHTML += '<div style="color:var(--danger);">&#10007; ' + esc(title) + ': ' + esc(String(err)) + '</div>';
+      logEl.innerHTML += '<div style="color:var(--danger);">&#10007; ' + esc(title) + ': ' + esc(errorText(err)) + '</div>';
       logEl.scrollTop = logEl.scrollHeight;  /* auto-scroll to latest */
+      /* every later request would be redirected to the login page too */
+      if (err.message === SESSION_EXPIRED) { expired = true; break; }
     }
 
     /* update progress bar */
@@ -884,6 +915,7 @@ async function addExistingPapers(btn) {
   if (errors.size > 0) {
     summary += ' ' + errors.size + ' failed.';
   }
+  if (expired) summary += ' ' + SESSION_EXPIRED;
   textEl.innerHTML = '<strong>' + summary + '</strong>';
 
   /* re-enable submit */
