@@ -82,7 +82,8 @@ class EuropePmcSearchProvider(SearchProvider):
         logger.info(f"\nSearching Europe PMC: {query} (max {max_results})")
 
         entries: List[PaperEntry] = []
-        seen: set[str] = set()
+        # Ids are only unique within a server, as elsewhere in the app.
+        seen: set[tuple[str, str]] = set()
         cursor = "*"
         async with httpx.AsyncClient(timeout=30, headers={"User-Agent": USER_AGENT}) as client:
             while len(entries) < max_results:
@@ -93,9 +94,9 @@ class EuropePmcSearchProvider(SearchProvider):
                 )
                 for item in items:
                     entry = _entry_from_result(item)
-                    if entry is None or entry.source_id in seen:
+                    if entry is None or (entry.source, entry.source_id) in seen:
                         continue
-                    seen.add(entry.source_id)
+                    seen.add((entry.source, entry.source_id))
                     entries.append(entry)
                 # The last page repeats its own cursor as the next one.
                 if not items or not next_cursor or next_cursor == cursor:

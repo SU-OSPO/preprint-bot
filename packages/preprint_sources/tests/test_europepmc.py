@@ -111,6 +111,20 @@ class TestSearch:
 
     @patch("preprint_sources.europepmc._fetch_page", new_callable=AsyncMock)
     @patch("preprint_sources.europepmc.httpx.AsyncClient")
+    async def test_dedupes_by_server_and_id(self, mock_client, mock_page):
+        mock_client.return_value = _mock_client()
+        mock_page.return_value = (
+            [_result("10.1/a"), _result("10.1/a", publisher="medRxiv"), _result("10.1/a")],
+            None,
+        )
+        results = await EuropePmcSearchProvider().search(title="x")
+        assert [(r.source, r.source_id) for r in results] == [
+            ("biorxiv", "10.1/a"),
+            ("medrxiv", "10.1/a"),
+        ]
+
+    @patch("preprint_sources.europepmc._fetch_page", new_callable=AsyncMock)
+    @patch("preprint_sources.europepmc.httpx.AsyncClient")
     async def test_stops_at_max_results(self, mock_client, mock_page):
         mock_client.return_value = _mock_client()
         mock_page.return_value = ([_result(f"10.1/{i}") for i in range(5)], "next")
