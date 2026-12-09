@@ -33,8 +33,6 @@ def test_taxonomy_comes_from_the_biorxiv_module():
 
 def test_declared_capabilities():
     src = BiorxivSource()
-    # No search API.
-    assert src.supports_search() is False
     assert src.supports_add_by_id() is True
     assert "https://www.biorxiv.org/content/" in src.id_hint
     assert src.request_delay_seconds == 3.0

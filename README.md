@@ -75,7 +75,7 @@ preprint-bot/
 │   ├── pipeline.py                # Main orchestration pipeline
 │   ├── api_client.py              # Async API client
 │   ├── config.py                  # Global configuration constants
-│   ├── download_arxiv_pdfs.py     # PDF downloading with rate limiting
+│   ├── download_pdfs.py           # PDF downloading with rate limiting
 │   ├── extract_grobid.py          # GROBID text extraction
 │   ├── embed_papers.py            # Sentence transformer embeddings
 │   ├── summarization_script.py    # Transformer and LLaMA summarization
@@ -84,11 +84,12 @@ preprint-bot/
 ├── packages/preprint_sources/     # Preprint server adapters, shared by pipeline and Django
 │   └── src/preprint_sources/      # See packages/preprint_sources/README.md
 │       ├── base.py                # PaperEntry dataclass + PreprintSource ABC
-│       ├── arxiv.py               # arXiv RSS source (+ API fallback)
+│       ├── search.py              # SearchProvider ABC (one search can span several sources)
+│       ├── arxiv.py               # arXiv RSS source (+ API fallback) and search provider
 │       ├── rxiv.py                # Shared base for bioRxiv and medRxiv
 │       ├── biorxiv.py             # bioRxiv source
 │       ├── medrxiv.py             # medRxiv source
-│       ├── registry.py            # Source registry + PREPRINT_ENABLED_SOURCES
+│       ├── registry.py            # Source + search provider registry, PREPRINT_ENABLED_SOURCES
 │       └── taxonomies/            # Per-source category trees
 ├── tests/                         # Pytest test suite
 │   ├── conftest.py                # Shared fixtures
@@ -337,6 +338,8 @@ export PREPRINT_ENABLED_SOURCES=arxiv,biorxiv,medrxiv
 
 Turning a source off keeps profiles' selections for it; the pipeline logs and skips them until the source is turned back on.
 
+Search follows the same setting: the add-paper **Search** tab offers each search provider that covers at least one enabled source (currently only arXiv has one), and shows only results from enabled sources.
+
 ## Usage
 
 ### Starting Services
@@ -376,6 +379,8 @@ preprint_bot --date 2026-05-01
 # Skip slow steps during development or testing
 preprint_bot --skip-download --skip-parse --skip-summarize
 ```
+
+If a server rejects a paper's PDF (bioRxiv and medRxiv rate-limit scripted downloads), the paper is still stored and recommended from its abstract. Each later run (unless it skips downloading, parsing or embedding) retries the PDFs of papers stored in the last 3 days (`FULLTEXT_RETRY_DAYS` in `pipeline.py`) that still have no sections; any that download are parsed, embedded and matched again, skipping profiles they were already recommended to.
 
 ## API Reference
 
@@ -428,6 +433,12 @@ Body: {
 # Get papers by corpus
 GET /papers/?corpus_id=1
 
+# Only the given papers (repeat paper_ids; combinable with corpus_id)
+GET /papers/?corpus_id=1&paper_ids=10&paper_ids=11
+
+# Papers stored in the last N days that have a PDF URL but no sections
+GET /papers/missing-sections?corpus_id=1&days=3
+
 # Search similar papers
 POST /embeddings/search/similar
 Body: {
@@ -442,6 +453,9 @@ Body: {
 ```bash
 # Get recommendations for profile
 GET /recommendations/profile/{profile_id}?limit=50
+
+# Which of the given papers the profile has already been recommended
+GET /recommendations/profile/{profile_id}/paper-ids?paper_ids=1&paper_ids=2
 
 # Get recommendations with full paper details
 GET /recommendations/run/{run_id}/with-papers?limit=50
@@ -724,11 +738,14 @@ DEFAULT_MODEL_NAME = "all-mpnet-base-v2"  # Slower, 768 dims
 ```python
 # Downloads respect arXiv rate limits:
 # - 3 seconds between requests
-# - 100 requests per hour maximum
 # - Single connection only
 
+# A rejected download is retried up to 5 times, waiting 5, 10, 20 and 40 s
+# (plus jitter, or longer if the server sends Retry-After). After 3 papers in
+# a row fail, the rest of the run tries each paper once.
+
 # For 200 papers: ~10 minutes
-# For 1000 papers: ~50 minutes with automatic batching
+# For 1000 papers: ~50 minutes
 ```
 
 ## arXiv Integration
@@ -742,10 +759,10 @@ DEFAULT_MODEL_NAME = "all-mpnet-base-v2"  # Slower, 768 dims
 - Use respectful User-Agent header
 
 **Implementation:**
-- Automatic rate limiting with adaptive delays
-- Exponential backoff on 403/429/503 errors
+- Fixed 3-second delay between requests
+- Exponential backoff with jitter on 403/429/5xx errors, honoring `Retry-After`
 - Progress tracking with estimated time remaining
-- Automatic batching for large downloads (90 papers per batch)
+- PDFs that still fail are retried in the following runs (papers stored in the last 3 days)
 
 ### Publication Schedule
 
@@ -892,11 +909,11 @@ GROBID answers 503 while all its workers are busy; the pipeline retries 5xx resp
 resp = requests.post(GROBID_URL, files=files, timeout=300)
 ```
 
-**arXiv Rate Limiting:**
+**PDF Download Rate Limiting:**
 ```
 Rate limited (HTTP 403/429/503)
 ```
-Solution: System automatically handles this with exponential backoff. If persistent, reduce `requests_per_hour` or increase `min_delay`.
+Solution: System automatically handles this with exponential backoff, and later runs retry PDFs that still failed. If persistent, increase `min_delay` or `max_retries` in `download_pdfs`.
 
 ## Development
 

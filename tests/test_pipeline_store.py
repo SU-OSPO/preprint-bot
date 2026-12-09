@@ -3,7 +3,7 @@
 
 import sys
 from pathlib import Path
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 
@@ -43,7 +43,7 @@ def _api(existing, sections):
 
 async def _store(api, entries):
     with (
-        patch("preprint_bot.pipeline.download_arxiv_pdfs", return_value={}) as dl,
+        patch("preprint_bot.pipeline.download_pdfs", return_value={}) as dl,
         patch("preprint_bot.pipeline._parse_and_store_sections", new_callable=AsyncMock) as parse,
     ):
         result = await store_fetched_papers(api, entries)
@@ -61,7 +61,7 @@ class TestOnlyUnprocessedPapers:
         assert pending_ids == {100}
         assert stored == 1
         assert [p["source_id"] for p in dl.call_args.args[0]] == ["new"]
-        assert [e.source_id for e in parse.call_args.args[2]] == ["new"]
+        assert parse.call_args.args[2] == {100}
 
     @pytest.mark.asyncio
     async def test_stored_but_unparsed_paper_is_resumed(self):
@@ -71,7 +71,7 @@ class TestOnlyUnprocessedPapers:
         assert pending_ids == {1}
         assert stored == 0
         assert [p["source_id"] for p in dl.call_args.args[0]] == ["old"]
-        assert [e.source_id for e in parse.call_args.args[2]] == ["old"]
+        assert parse.call_args.args[2] == {1}
 
     @pytest.mark.asyncio
     async def test_nothing_to_do_when_all_papers_processed(self):
@@ -107,9 +107,55 @@ class TestResumedParseFindsPdf:
                 return_value={"sections": [{"header": "Intro", "text": "x"}]},
             ) as grobid,
         ):
-            await _parse_and_store_sections(api, 7, [_entry("2401.00001")])
+            await _parse_and_store_sections(api, 7, {1})
         assert grobid.call_args.args[0] == tmp_path / "arxiv_2401.00001.pdf"
         api.create_section.assert_awaited_once()
+        api.get_papers_by_corpus.assert_awaited_once_with(7, paper_ids={1})
+
+
+class TestPapersByCorpusLookup:
+    """Only the requested papers are fetched, never the whole corpus."""
+
+    @staticmethod
+    def _client():
+        from preprint_bot.api_client import APIClient
+
+        client = APIClient(base_url="http://api")
+        sent = []
+
+        async def get(url, params):
+            sent.append(params)
+            resp = MagicMock()
+            resp.json.return_value = [{"id": i} for i in params.get("paper_ids", [0])]
+            return resp
+
+        client.client.get = get
+        return client, sent
+
+    @pytest.mark.asyncio
+    async def test_chunks_long_id_lists(self):
+        from preprint_bot.api_client import _EMBED_ID_CHUNK
+
+        client, sent = self._client()
+        papers = await client.get_papers_by_corpus(7, paper_ids=set(range(_EMBED_ID_CHUNK + 5)))
+        await client.close()
+        assert [len(p["paper_ids"]) for p in sent] == [_EMBED_ID_CHUNK, 5]
+        assert all(p["corpus_id"] == 7 for p in sent)
+        assert len(papers) == _EMBED_ID_CHUNK + 5
+
+    @pytest.mark.asyncio
+    async def test_empty_id_set_makes_no_request(self):
+        client, sent = self._client()
+        assert await client.get_papers_by_corpus(7, paper_ids=set()) == []
+        await client.close()
+        assert sent == []
+
+    @pytest.mark.asyncio
+    async def test_no_ids_fetches_the_corpus(self):
+        client, sent = self._client()
+        await client.get_papers_by_corpus(7)
+        await client.close()
+        assert sent == [{"corpus_id": 7}]
 
 
 class TestSummarySelection:
@@ -169,7 +215,7 @@ class TestParallelParsing:
             patch("preprint_bot.pipeline.GROBID_CONCURRENCY", 3),
             patch("preprint_bot.pipeline.extract_grobid_sections", side_effect=slow_grobid),
         ):
-            await _parse_and_store_sections(api, 7, [_entry(r["source_id"]) for r in rows])
+            await _parse_and_store_sections(api, 7, {r["id"] for r in rows})
         assert state["peak"] == 3
         assert api.create_section.await_count == 8
 
@@ -186,7 +232,7 @@ class TestParallelParsing:
         api = AsyncMock()
         api.get_papers_by_corpus.return_value = rows
         with patch("preprint_bot.pipeline.extract_grobid_sections", side_effect=grobid):
-            await _parse_and_store_sections(api, 7, [_entry(r["source_id"]) for r in rows])
+            await _parse_and_store_sections(api, 7, {r["id"] for r in rows})
         out = capsys.readouterr().out
         assert "Failed to process 2401.00001" in out
         assert "Parsed 2 papers" in out

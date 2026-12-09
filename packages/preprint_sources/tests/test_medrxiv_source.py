@@ -31,7 +31,6 @@ def test_taxonomy_comes_from_the_medrxiv_module():
 
 def test_declared_capabilities():
     src = MedrxivSource()
-    assert src.supports_search() is False
     assert src.supports_add_by_id() is True
     assert "https://www.medrxiv.org/content/" in src.id_hint
     assert src.request_delay_seconds == 3.0
