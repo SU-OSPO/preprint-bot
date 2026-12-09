@@ -8,6 +8,9 @@ that have no ``posted`` key, so the web app would show the shifted day as the
 posting date. This fills it in as the day before ``submitted_date``.
 
 Scope guards:
+  * Only rows the pipeline stored are filled in; they carry
+    ``metadata["published"]``. Papers added by DOI are dated on their real
+    posting day and have no such key.
   * Rows that already have ``posted`` are left alone.
   * Only rows at exactly midnight Eastern Time are filled in, the only shape
     the pipeline ever wrote for these sources.
@@ -28,7 +31,7 @@ def backfill_posted(apps, schema_editor):
     rows = Paper.objects.filter(source__in=_SOURCES, submitted_date__isnull=False)
     for paper in rows.only("id", "metadata", "submitted_date").iterator():
         metadata = paper.metadata if isinstance(paper.metadata, dict) else {}
-        if metadata.get("posted"):
+        if metadata.get("posted") or "published" not in metadata:
             continue
         local = paper.submitted_date.astimezone(_EASTERN)
         if local.time() != time():
