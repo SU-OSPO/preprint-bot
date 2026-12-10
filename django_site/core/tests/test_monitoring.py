@@ -1,8 +1,9 @@
 """Tests for the staff-only monitoring_dashboard_view."""
 
+from django.db import connection
 from django.test import TestCase
 
-from core.models import EmailLog, PBUser, Paper
+from core.models import EmailLog, PBUser, Paper, ProcessingRun
 
 
 class MonitoringDashboardTests(TestCase):
@@ -64,3 +65,16 @@ class MonitoringDashboardTests(TestCase):
         ctx = self.client.get("/monitoring/").context
         self.assertEqual(ctx["total_papers"], 2)
         self.assertEqual(ctx["user_total"], 2)  # staff + extra
+
+    def test_legacy_naive_started_at(self):
+        """Databases first created from the pre-Django schema store started_at without a zone."""
+        # Recreate the legacy column type; the test's transaction rolls it back.
+        with connection.cursor() as cur:
+            cur.execute(
+                "ALTER TABLE processing_runs ALTER COLUMN started_at"
+                " TYPE timestamp USING started_at AT TIME ZONE 'America/New_York'"
+            )
+        ProcessingRun.objects.create(run_type="daily", status="completed")
+        self._login_staff()
+        resp = self.client.get("/monitoring/")
+        self.assertEqual(resp.status_code, 200)
