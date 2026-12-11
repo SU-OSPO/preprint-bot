@@ -9,6 +9,7 @@ from .base import PaperEntry, PreprintSource
 from .biorxiv import BiorxivSource
 from .europepmc import EuropePmcSearchProvider
 from .medrxiv import MedrxivSource
+from .socarxiv import SocarxivSource
 from .registry import (
     all_search_provider_names,
     all_source_names,
@@ -31,6 +32,7 @@ __all__ = [
     "EuropePmcSearchProvider",
     "BiorxivSource",
     "MedrxivSource",
+    "SocarxivSource",
     "all_source_names",
     "get_source",
     "enabled_names",

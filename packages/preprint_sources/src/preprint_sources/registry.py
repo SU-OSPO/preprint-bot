@@ -24,11 +24,13 @@ from .biorxiv import BiorxivSource
 from .europepmc import EuropePmcSearchProvider
 from .medrxiv import MedrxivSource
 from .search import SearchProvider
+from .socarxiv import SocarxivSource
 
 _CLASSES: Dict[str, Type[PreprintSource]] = {
     "arxiv": ArxivSource,
     "biorxiv": BiorxivSource,
     "medrxiv": MedrxivSource,
+    "socarxiv": SocarxivSource,
 }
 
 _SEARCH_CLASSES: Dict[str, Type[SearchProvider]] = {

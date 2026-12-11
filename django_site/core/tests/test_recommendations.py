@@ -1,11 +1,13 @@
 """Tests for _query_profile_recommendations and recommendations_view."""
 
 import json
+import os
 from datetime import date, datetime, timezone
 from unittest.mock import patch
 
 from django.db import connection
 from django.test import TestCase
+from preprint_sources import all_source_names, get_source
 
 from core.models import (
     Corpus,
@@ -414,6 +416,32 @@ class RecommendationsViewTests(_RecTestBase):
             resp = self.client.get("/recommendations/")
         self.assertTrue(resp.context["show_source_labels"])
 
+    def test_paper_tags_name_every_code_as_label_for_does(self):
+        """A parent's id is also its (general) leaf's value; tags use label_for's name."""
+        Profile.objects.create(user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]})
+        names = all_source_names()
+        with patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": ",".join(names)}):
+            resp = self.client.get("/recommendations/")
+        labels = json.loads(resp.context["code_to_label_json"])
+        self.assertEqual(sorted(labels), sorted(names))
+        for name in names:
+            src = get_source(name)
+            for code, label in labels[name].items():
+                self.assertEqual(label, src.label_for(code), f"{name}:{code}")
+
+    def test_socarxiv_parent_is_named_general_on_tags_and_pills(self):
+        """A paper filed under Sociology alone is tagged, and filtered, as "Sociology (general)"."""
+        sociology = "5a8c80fac698300375c76e20"
+        Profile.objects.create(
+            user=self.user, name="A", source_categories={"socarxiv": [sociology]}
+        )
+        with patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": "arxiv,socarxiv"}):
+            resp = self.client.get("/recommendations/")
+        tag_labels = json.loads(resp.context["code_to_label_json"])["socarxiv"]
+        self.assertEqual(tag_labels[sociology], "Sociology (general)")
+        [pills] = json.loads(resp.context["filter_sources_json"])
+        self.assertEqual(pills["categories"], [{"code": sociology, "label": "Sociology (general)"}])
+
     def test_selected_profile_filters_recs(self):
         pa = Profile.objects.create(
             user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]}
@@ -637,6 +665,23 @@ class RecommendationCreateProfileTests(_RecTestBase):
         self.assertEqual(profile.source_categories, {"arxiv": ["cs.AI"]})
         corpus = _get_or_create_user_corpus(self.user, profile)
         self.assertTrue(paper.corpora.filter(pk=corpus.pk).exists())
+
+    def test_create_profile_from_socarxiv_paper_follows_only_its_subjects(self):
+        """A paper filed under International Migration gives a profile following just that."""
+        migration = "5a8c80fac698300375c76e22"  # International Migration, under Sociology
+        pa = Profile.objects.create(
+            user=self.user, name="Existing", source_categories={"socarxiv": [migration]}
+        )
+        paper = _make_paper("6h3fz", "Rec Paper", categories=[migration], source="socarxiv")
+        self._rec(self._run_for(pa), paper, 0.8)
+
+        with patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": "arxiv,socarxiv"}):
+            data = self._create_profile(paper.pk, name="From Paper").json()
+            listed = self.client.get("/profiles/").context["profile_data"]
+        profile = Profile.objects.get(pk=data["profile"]["id"])
+        self.assertEqual(profile.source_categories, {"socarxiv": [migration]})
+        [item] = [i for i in listed if i["profile"].pk == profile.pk]
+        self.assertEqual(item["categories_display"][0]["labels"], ["International Migration"])
 
     def test_create_profile_paper_not_recommended_404(self):
         paper = _make_paper("2301.00001", "Not Rec")

@@ -4,12 +4,12 @@
 
 ## Overview
 
-Preprint Bot addresses the challenge of information discovery in academic research by automating the process of finding relevant papers from preprint servers. Sources are pluggable: arXiv is enabled by default, and bioRxiv and medRxiv can be turned on (see [Enabling Preprint Sources](#enabling-preprint-sources)). Researchers create profiles with categories from each enabled source, upload their own papers, and receive personalized recommendations based on semantic similarity between their work and newly published preprints.
+Preprint Bot addresses the challenge of information discovery in academic research by automating the process of finding relevant papers from preprint servers. Sources are pluggable: arXiv is enabled by default, and bioRxiv, medRxiv, and SocArXiv can be turned on (see [Enabling Preprint Sources](#enabling-preprint-sources)). Researchers create profiles with categories from each enabled source, upload their own papers, and receive personalized recommendations based on semantic similarity between their work and newly published preprints.
 
 ## Key Features
 
 ### Core Functionality
-- **Multiple Preprint Sources**: Fetch new papers daily from arXiv (on by default), bioRxiv, and medRxiv, each on its own schedule
+- **Multiple Preprint Sources**: Fetch new papers daily from arXiv (on by default), bioRxiv, medRxiv, and SocArXiv, each on its own schedule
 - **Multi-Profile Support**: Create multiple research profiles with different categories and papers per user
 - **Semantic Search**: Vector similarity matching using sentence transformer embeddings
 - **PDF Processing**: GROBID-based text extraction with section-level granularity
@@ -89,6 +89,8 @@ preprint-bot/
 │       ├── rxiv.py                # Shared base for bioRxiv and medRxiv
 │       ├── biorxiv.py             # bioRxiv source
 │       ├── medrxiv.py             # medRxiv source
+│       ├── osf_preprints.py       # Shared base for OSF-hosted servers
+│       ├── socarxiv.py            # SocArXiv source
 │       ├── europepmc.py           # Europe PMC search provider (bioRxiv + medRxiv)
 │       ├── registry.py            # Source + search provider registry, PREPRINT_ENABLED_SOURCES
 │       └── taxonomies/            # Per-source category trees
@@ -323,7 +325,7 @@ echo "config.py" >> .gitignore
 
 #### Enabling Preprint Sources
 
-`PREPRINT_ENABLED_SOURCES` selects which preprint servers are used. It is a comma-separated list of source names (`arxiv`, `biorxiv`, `medrxiv`); the default is `arxiv`. Unknown names are ignored.
+`PREPRINT_ENABLED_SOURCES` selects which preprint servers are used. It is a comma-separated list of source names (`arxiv`, `biorxiv`, `medrxiv`, `socarxiv`); the default is `arxiv`. Unknown names are ignored.
 
 ```bash
 export PREPRINT_ENABLED_SOURCES=arxiv,biorxiv,medrxiv
@@ -565,7 +567,7 @@ preprint_bot --date 2026-01-15
 
 What `--date` fetches depends on the source:
 - **arXiv:** the announcement made on the evening of that date (20:00 US Eastern). Fridays and Saturdays have no announcement, so nothing is fetched.
-- **bioRxiv and medRxiv:** the papers posted on that date, counted in US Eastern Time.
+- **bioRxiv, medRxiv, and SocArXiv:** the papers posted on that date, counted in US Eastern Time.
 
 In both cases, that is what the nightly run on the following morning would have fetched.
 
