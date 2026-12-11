@@ -1,6 +1,7 @@
 """Unit tests for the pure OSF helpers: the UTC time window and record conversion."""
 
 from datetime import date
+from urllib.parse import parse_qs, urlsplit
 
 from preprint_sources.base import PaperEntry
 from preprint_sources.osf_preprints import _entry_from_record, _utc_window
@@ -53,13 +54,33 @@ def test_entry_from_first_version():
         title="A Title",
         abstract="Body.",
         url="https://osf.io/preprints/socarxiv/h5vp7",
-        pdf_url="https://osf.io/download/file1/",
+        pdf_url=(
+            "https://mfr.osf.io/export"
+            "?url=https%3A%2F%2Fosf.io%2Fdownload%2Ffile1%2F%3Fdirect%26mode%3Drender&format=pdf"
+        ),
         authors=["Ann Lee", "Bo Chen"],
         categories=["parent", "child"],
         published="2026-11-25T00:00:00-05:00",
         source="socarxiv",
         metadata={"posted": "2026-11-24"},
     )
+
+
+def test_pdf_url_asks_the_file_renderer_for_a_pdf():
+    """OSF's renderer converts a Word upload to PDF; it must get the whole file link as one value."""
+    pdf_url = _entry_from_record(_record(), "socarxiv", "socarxiv").pdf_url
+    parts = urlsplit(pdf_url)
+    assert (parts.scheme, parts.netloc, parts.path) == ("https", "mfr.osf.io", "/export")
+    assert parse_qs(parts.query, keep_blank_values=True) == {
+        "url": ["https://osf.io/download/file1/?direct&mode=render"],
+        "format": ["pdf"],
+    }
+
+
+def test_paper_without_a_file_has_no_pdf_url():
+    record = _record()
+    record["relationships"] = {"primary_file": {"data": None}}
+    assert _entry_from_record(record, "socarxiv", "socarxiv").pdf_url == ""
 
 
 def test_revision_is_skipped():

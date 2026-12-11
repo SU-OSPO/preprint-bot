@@ -12,6 +12,7 @@ import asyncio
 import logging
 from datetime import date, datetime, time, timedelta, timezone
 from typing import List, Optional, Tuple
+from urllib.parse import urlencode
 
 import httpx
 
@@ -21,6 +22,8 @@ from .settings import USER_AGENT
 
 _API_ROOT = "https://api.osf.io/v2"
 _SITE = "https://osf.io"
+# OSF's file renderer, which draws the PDF viewer on a preprint's page
+_MFR = "https://mfr.osf.io"
 
 logger = logging.getLogger(__name__)
 
@@ -112,6 +115,17 @@ def _utc_text(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S")
 
 
+def _pdf_url(file_id: str) -> str:
+    """Link to an OSF file as a PDF, converted by OSF's file renderer if it isn't one.
+
+    About 1 in 5 SocArXiv papers is uploaded as a Word file. The renderer converts
+    it to PDF, as the viewer on the paper's page does, and returns a PDF unchanged.
+    """
+    # The file link has its own query, so it is encoded as one value of the renderer's.
+    file_url = f"{_SITE}/download/{file_id}/?direct&mode=render"
+    return f"{_MFR}/export?{urlencode({'url': file_url, 'format': 'pdf'})}"
+
+
 def _author_names(contributors: list) -> List[str]:
     """Names of the users in a contributors list, in author order."""
     return [c["embeds"]["users"]["data"]["attributes"]["full_name"] for c in contributors]
@@ -141,7 +155,7 @@ def _entry_from_record(record: dict, provider: str, source: str) -> Optional[Pap
         title=attrs["title"].strip(),
         abstract=(attrs.get("description") or "").strip(),
         url=f"{_SITE}/preprints/{provider}/{guid}",
-        pdf_url=f"{_SITE}/download/{file['id']}/" if file else "",
+        pdf_url=_pdf_url(file["id"]) if file else "",
         authors=_author_names(record["embeds"]["bibliographic_contributors"]["data"]),
         # Every subject on every path, so a parent's (all) leaf also matches the papers below it.
         categories=list(dict.fromkeys(node["id"] for path in attrs["subjects"] for node in path)),
