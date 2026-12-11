@@ -5,6 +5,7 @@ import os
 from datetime import date, datetime, timezone
 from unittest.mock import patch
 
+from django.db import connection
 from django.test import TestCase
 from preprint_sources import all_source_names, get_source
 
@@ -559,6 +560,44 @@ class RecommendationAddToProfileTests(_RecTestBase):
         resp = self._add(self.profile.pk, paper.pk)
         self.assertEqual(resp.status_code, 302)
         self.assertIn("/auth/login/", resp.url)
+
+
+class LegacyNaiveTimestampTests(_RecTestBase):
+    """Databases first created from the pre-Django schema store run times without a time zone."""
+
+    def setUp(self):
+        super().setUp()
+        # Recreate the legacy column type; the test's transaction rolls it back.
+        with connection.cursor() as cur:
+            cur.execute(
+                "ALTER TABLE recommendation_runs ALTER COLUMN created_at"
+                " TYPE timestamp USING created_at AT TIME ZONE 'America/New_York'"
+            )
+
+    def test_naive_created_at_is_read_as_local_time(self):
+        pa = Profile.objects.create(
+            user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]}
+        )
+        run = self._run_for(pa)
+        # 23:30 Eastern on 5 Nov, stored as wall-clock time; in UTC it is already 6 Nov.
+        with connection.cursor() as cur:
+            cur.execute(
+                "UPDATE recommendation_runs SET created_at = '2026-11-05 23:30' WHERE id = %s",
+                [run.pk],
+            )
+        self._rec(run, _make_paper("2301.00001", "Legacy"), 0.5)
+        r = _query_profile_recommendations(self.user, pa)[0]
+        self.assertEqual(r["received_date"], date(2026, 11, 5))
+
+    def test_dashboard_renders(self):
+        self.client.login(username="rec@example.com", password="SecurePass123!")
+        pa = Profile.objects.create(
+            user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]}
+        )
+        self._rec(self._run_for(pa), _make_paper("2301.00001", "Legacy"), 0.5)
+        resp = self.client.get("/")
+        self.assertEqual(resp.status_code, 200)
+        self.assertEqual(resp.context["today_count"], 1)
 
 
 class DashboardLatestTests(_RecTestBase):

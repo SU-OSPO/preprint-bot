@@ -1560,6 +1560,17 @@ def recommendations_view(request):
     )
 
 
+def _aware(ts):
+    """*ts* with a time zone, or None.
+
+    Tables first created from the pre-Django schema store timestamps without a
+    time zone, in the database server's local time, assumed to be TIME_ZONE.
+    """
+    if ts is not None and timezone.is_naive(ts):
+        return timezone.make_aware(ts, timezone.get_default_timezone())
+    return ts
+
+
 def _query_profile_recommendations(pb_user, profile=None):
     """
     Fetch recommendations for a profile (or all profiles if None).
@@ -1626,7 +1637,7 @@ def _query_profile_recommendations(pb_user, profile=None):
         if key in seen and rec.score <= seen[key]["score"]:
             continue
 
-        received_date = timezone.localdate(rec.run.created_at)
+        received_date = timezone.localdate(_aware(rec.run.created_at))
         paper_date = paper.paper_date
 
         seen[key] = {
@@ -1822,7 +1833,7 @@ def monitoring_dashboard_view(request):
         """Return (human label, hours) for a timestamp, or (None, None)."""
         if not ts:
             return None, None
-        delta = now - ts
+        delta = now - _aware(ts)
         hours = delta.total_seconds() / 3600
         if hours < 1:
             label = f"{int(delta.total_seconds() // 60)} min ago"

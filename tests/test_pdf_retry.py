@@ -11,11 +11,11 @@ from preprint_bot import download_pdfs as dl
 from preprint_bot import pipeline
 
 
-def _response(status, headers=None):
+def _response(status, headers=None, content=b"%PDF-1.4"):
     r = MagicMock()
     r.status_code = status
     r.headers = headers or {}
-    r.content = b"%PDF-1.4"
+    r.content = content
     return r
 
 
@@ -81,6 +81,19 @@ class TestDownloadRetries:
     def test_does_not_retry_other_statuses(self, tmp_path):
         stats, get, _ = _run(tmp_path, [_response(404)])
         assert stats["failed"] == 1 and get.call_count == 1
+
+    def test_saves_a_pdf_whatever_its_content_type(self, tmp_path):
+        # OSF preprints serve PDFs as application/octet-stream.
+        r = _response(200, {"Content-Type": "application/octet-stream"}, b"%PDF-1.7")
+        stats, _, _ = _run(tmp_path, [r])
+        assert stats["downloaded"] == 1
+
+    def test_does_not_save_or_retry_non_pdf(self, tmp_path):
+        # A Word file, which OSF also serves as application/octet-stream.
+        r = _response(200, {"Content-Type": "application/octet-stream"}, b"PK\x03\x04")
+        stats, get, _ = _run(tmp_path, [r])
+        assert stats["failed"] == 1 and get.call_count == 1
+        assert list(tmp_path.iterdir()) == []
 
     def test_stops_backing_off_after_consecutive_failures(self, tmp_path):
         # Two papers exhaust their 2 tries; the third and fourth get one each.
