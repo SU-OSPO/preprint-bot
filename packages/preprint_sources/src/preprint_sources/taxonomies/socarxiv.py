@@ -743,17 +743,19 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
 
 
 def _build_code_to_label() -> Dict[str, str]:
-    """Build a flat code → human-readable label mapping.
+    """Map each subject id to the name label_for gives it.
 
-    A parent's id appears twice, on the parent and on its (general) leaf;
-    the leaf comes later, so its label is kept.
+    Names come from the rows you can tick, so a parent is named by its
+    (general) row and reads "Sociology (general)" everywhere.
     """
     out: Dict[str, str] = {}
 
     def walk(nodes):
         for node in nodes:
-            out[node["value"]] = node["label"]
-            walk(node.get("children", []))
+            if node.get("children"):
+                walk(node["children"])
+            else:
+                out[node["value"]] = node["label"]
 
     walk(SOCARXIV_CATEGORY_TREE)
     return out
