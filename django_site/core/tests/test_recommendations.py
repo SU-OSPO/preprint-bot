@@ -417,7 +417,7 @@ class RecommendationsViewTests(_RecTestBase):
         self.assertTrue(resp.context["show_source_labels"])
 
     def test_paper_tags_name_every_code_as_label_for_does(self):
-        """A parent's id is also its (all) leaf's value; a paper's tag names the subject."""
+        """A parent's id is also its (general) leaf's value; tags use label_for's name."""
         Profile.objects.create(user=self.user, name="A", source_categories={"arxiv": ["cs.AI"]})
         names = all_source_names()
         with patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": ",".join(names)}):
@@ -446,6 +446,19 @@ class RecommendationsViewTests(_RecTestBase):
         (rec,) = json.loads(resp.context["recs_json"])
         self.assertEqual(rec["tag_codes"], [education, migration])
         self.assertEqual(rec["categories"], cats)
+
+    def test_socarxiv_parent_is_named_general_on_tags_and_pills(self):
+        """A paper filed under Sociology alone is tagged, and filtered, as "Sociology (general)"."""
+        sociology = "5a8c80fac698300375c76e20"
+        Profile.objects.create(
+            user=self.user, name="A", source_categories={"socarxiv": [sociology]}
+        )
+        with patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": "arxiv,socarxiv"}):
+            resp = self.client.get("/recommendations/")
+        tag_labels = json.loads(resp.context["code_to_label_json"])["socarxiv"]
+        self.assertEqual(tag_labels[sociology], "Sociology (general)")
+        [pills] = json.loads(resp.context["filter_sources_json"])
+        self.assertEqual(pills["categories"], [{"code": sociology, "label": "Sociology (general)"}])
 
     def test_tags_keep_every_arxiv_code(self):
         """arXiv papers carry no parent codes, so nothing is dropped."""

@@ -154,21 +154,21 @@ def _socarxiv_parents():
     return [node for node in _iter_nodes(SOCARXIV_CATEGORY_TREE) if node.get("children")]
 
 
-def test_socarxiv_every_parent_starts_with_its_all_leaf():
-    """Papers that stop at a parent subject are matched only by (all) leaves."""
+def test_socarxiv_every_parent_starts_with_its_general_leaf():
+    """Papers that stop at a parent subject are matched only by (general) leaves."""
     parents = _socarxiv_parents()
     assert parents
     for node in parents:
         first = node["children"][0]
-        assert first == {"label": node["label"] + " (all)", "value": node["value"]}
+        assert first == {"label": node["label"] + " (general)", "value": node["value"]}
 
 
-def test_socarxiv_parent_label_has_no_all_suffix():
-    """label_for names a parent plainly; "(all)" belongs only on the picker's checkbox."""
+def test_socarxiv_parent_is_named_general():
+    """label_for names a parent as its picker checkbox does, for profiles and recommendations."""
     parents = _socarxiv_parents()
     assert parents
     for node in parents:
-        assert socarxiv_label_for(node["value"]) == node["label"]
+        assert socarxiv_label_for(node["value"]) == node["label"] + " (general)"
 
 
 def test_socarxiv_values_have_no_commas():

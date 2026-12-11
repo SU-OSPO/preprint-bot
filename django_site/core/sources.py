@@ -155,7 +155,7 @@ def code_to_label_by_source() -> Dict[str, Dict[str, str]]:
 def ancestors_by_source() -> Dict[str, Dict[str, frozenset]]:
     """Category code to the codes above it in its tree, nested per source.
 
-    An (all) leaf repeats its parent's code one level down. The first entry
+    A (general) leaf repeats its parent's code one level down. The first entry
     for a code is kept, so a parent never counts as its own ancestor.
     """
 
@@ -172,7 +172,7 @@ def most_specific_codes(codes: List[str], ancestors: Dict[str, frozenset]) -> Li
     """*codes* minus those implied by a more specific code in the same list.
 
     A paper's categories hold every subject on its paths, so that a parent's
-    (all) leaf matches it. Its tags show only the last subject of each path,
+    (general) leaf matches it. Its tags show only the last subject of each path,
     and those are the codes kept here: OSF stores a paper's subjects as one set
     and returns a path for each subject with nothing below it in the set, so a
     parent filed together with a subject below it has no path of its own.

@@ -2,7 +2,9 @@
 SocArXiv taxonomy - nested tree structure
 
 Some papers stop at a parent subject, with nothing below it, so each parent
-gets an (all) leaf, valued with the parent's id, to make the parent selectable.
+gets a (general) leaf, valued with the parent's id, to make the parent selectable.
+label_for names a parent by that leaf, so "Sociology (general)" reads the same in
+the picker, on profiles and on recommendations.
 
 Values are OSF subject ids, because the profile form splits on commas and some
 labels contain one ("Crime, Law, and Deviance").
@@ -19,7 +21,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
         "label": "Education",
         "value": "5a8c80f6c698300375c76d4e",
         "children": [
-            {"label": "Education (all)", "value": "5a8c80f6c698300375c76d4e"},
+            {"label": "Education (general)", "value": "5a8c80f6c698300375c76d4e"},
             {"label": "Adult and Continuing Education", "value": "5a8c80f6c698300375c76d56"},
             {"label": "Art Education", "value": "5a8c80f6c698300375c76d58"},
             {
@@ -34,7 +36,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "value": "5a8c80f7c698300375c76d6a",
                 "children": [
                     {
-                        "label": "Disability and Equity in Education (all)",
+                        "label": "Disability and Equity in Education (general)",
                         "value": "5a8c80f7c698300375c76d6a",
                     },
                     {"label": "Accessibility", "value": "5a8c80f7c698300375c76d6c"},
@@ -47,7 +49,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "value": "5a8c80f7c698300375c76d71",
                 "children": [
                     {
-                        "label": "Educational Administration and Supervision (all)",
+                        "label": "Educational Administration and Supervision (general)",
                         "value": "5a8c80f7c698300375c76d71",
                     },
                     {
@@ -92,7 +94,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Higher Education",
                 "value": "5a8c80f6c698300375c76d5c",
                 "children": [
-                    {"label": "Higher Education (all)", "value": "5a8c80f6c698300375c76d5c"},
+                    {"label": "Higher Education (general)", "value": "5a8c80f6c698300375c76d5c"},
                     {
                         "label": "Scholarship of Teaching and Learning",
                         "value": "5a8c80f6c698300375c76d5e",
@@ -128,7 +130,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "value": "5a8c80f7c698300375c76d7a",
                 "children": [
                     {
-                        "label": "Teacher Education and Professional Development (all)",
+                        "label": "Teacher Education and Professional Development (general)",
                         "value": "5a8c80f7c698300375c76d7a",
                     },
                     {
@@ -166,7 +168,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
         "label": "Law",
         "value": "5a8c80f0c698300375c76c07",
         "children": [
-            {"label": "Law (all)", "value": "5a8c80f0c698300375c76c07"},
+            {"label": "Law (general)", "value": "5a8c80f0c698300375c76c07"},
             {"label": "Accounting Law", "value": "5a8c80f2c698300375c76c63"},
             {"label": "Administrative Law", "value": "5a8c80f0c698300375c76c18"},
             {"label": "Admiralty", "value": "5a8c80f1c698300375c76c40"},
@@ -293,13 +295,16 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
         "label": "Social and Behavioral Sciences",
         "value": "5a8c80f7c698300375c76d84",
         "children": [
-            {"label": "Social and Behavioral Sciences (all)", "value": "5a8c80f7c698300375c76d84"},
+            {
+                "label": "Social and Behavioral Sciences (general)",
+                "value": "5a8c80f7c698300375c76d84",
+            },
             {
                 "label": "Agricultural and Resource Economics",
                 "value": "5a8c80f8c698300375c76db6",
                 "children": [
                     {
-                        "label": "Agricultural and Resource Economics (all)",
+                        "label": "Agricultural and Resource Economics (general)",
                         "value": "5a8c80f8c698300375c76db6",
                     },
                     {"label": "Food Security", "value": "5a8c80f8c698300375c76db7"},
@@ -310,7 +315,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Anthropology",
                 "value": "5a8c80f9c698300375c76df6",
                 "children": [
-                    {"label": "Anthropology (all)", "value": "5a8c80f9c698300375c76df6"},
+                    {"label": "Anthropology (general)", "value": "5a8c80f9c698300375c76df6"},
                     {"label": "Archaeological Anthropology", "value": "5a8c80f9c698300375c76dfb"},
                     {
                         "label": "Biological and Physical Anthropology",
@@ -329,7 +334,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Communication",
                 "value": "5a8c80f9c698300375c76e0d",
                 "children": [
-                    {"label": "Communication (all)", "value": "5a8c80f9c698300375c76e0d"},
+                    {"label": "Communication (general)", "value": "5a8c80f9c698300375c76e0d"},
                     {"label": "Broadcast and Video Studies", "value": "5a8c80f9c698300375c76e14"},
                     {
                         "label": "Communication Technology and New Media",
@@ -371,7 +376,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Counseling",
                 "value": "5a8c80f8c698300375c76dd2",
                 "children": [
-                    {"label": "Counseling (all)", "value": "5a8c80f8c698300375c76dd2"},
+                    {"label": "Counseling (general)", "value": "5a8c80f8c698300375c76dd2"},
                     {"label": "Counselor Education", "value": "5a8c80f8c698300375c76dd3"},
                 ],
             },
@@ -379,7 +384,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Economics",
                 "value": "5a8c80f8c698300375c76dbe",
                 "children": [
-                    {"label": "Economics (all)", "value": "5a8c80f8c698300375c76dbe"},
+                    {"label": "Economics (general)", "value": "5a8c80f8c698300375c76dbe"},
                     {"label": "Behavioral Economics", "value": "5a8c80f8c698300375c76dc5"},
                     {"label": "Econometrics", "value": "5a8c80f8c698300375c76dc7"},
                     {"label": "Economic History", "value": "5a8c80f8c698300375c76dc4"},
@@ -404,7 +409,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Geography",
                 "value": "5a8c80f7c698300375c76d86",
                 "children": [
-                    {"label": "Geography (all)", "value": "5a8c80f7c698300375c76d86"},
+                    {"label": "Geography (general)", "value": "5a8c80f7c698300375c76d86"},
                     {
                         "label": "Geographic Information Sciences",
                         "value": "5a8c80f7c698300375c76d88",
@@ -425,7 +430,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "value": "5a8c80f7c698300375c76d8e",
                 "children": [
                     {
-                        "label": "International and Area Studies (all)",
+                        "label": "International and Area Studies (general)",
                         "value": "5a8c80f7c698300375c76d8e",
                     },
                     {"label": "African Studies", "value": "5a8c80f7c698300375c76d92"},
@@ -451,7 +456,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Legal Studies",
                 "value": "5a8c80f8c698300375c76db8",
                 "children": [
-                    {"label": "Legal Studies (all)", "value": "5a8c80f8c698300375c76db8"},
+                    {"label": "Legal Studies (general)", "value": "5a8c80f8c698300375c76db8"},
                     {
                         "label": "Criminology and Criminal Justice",
                         "value": "5a8c80f8c698300375c76dbb",
@@ -470,7 +475,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "value": "5a8c80f8c698300375c76dd4",
                 "children": [
                     {
-                        "label": "Library and Information Science (all)",
+                        "label": "Library and Information Science (general)",
                         "value": "5a8c80f8c698300375c76dd4",
                     },
                     {"label": "Archival Science", "value": "5a8c80f8c698300375c76dd6"},
@@ -488,7 +493,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Linguistics",
                 "value": "5a8c80f9c698300375c76dfd",
                 "children": [
-                    {"label": "Linguistics (all)", "value": "5a8c80f9c698300375c76dfd"},
+                    {"label": "Linguistics (general)", "value": "5a8c80f9c698300375c76dfd"},
                     {
                         "label": "Anthropological Linguistics and Sociolinguistics",
                         "value": "5a8c80f9c698300375c76e02",
@@ -531,7 +536,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Political Science",
                 "value": "5a8c80f8c698300375c76daf",
                 "children": [
-                    {"label": "Political Science (all)", "value": "5a8c80f8c698300375c76daf"},
+                    {"label": "Political Science (general)", "value": "5a8c80f8c698300375c76daf"},
                     {"label": "American Politics", "value": "5a8c80f8c698300375c76db5"},
                     {"label": "Comparative Politics", "value": "5a8c80f8c698300375c76db2"},
                     {"label": "International Relations", "value": "5a8c80f8c698300375c76db0"},
@@ -544,7 +549,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Psychology",
                 "value": "5a8c80f7c698300375c76d98",
                 "children": [
-                    {"label": "Psychology (all)", "value": "5a8c80f7c698300375c76d98"},
+                    {"label": "Psychology (general)", "value": "5a8c80f7c698300375c76d98"},
                     {"label": "Applied Behavior Analysis", "value": "5a8c80f8c698300375c76dad"},
                     {"label": "Biological Psychology", "value": "5a8c80f7c698300375c76da0"},
                     {"label": "Child Psychology", "value": "5a8c80f7c698300375c76d9e"},
@@ -583,7 +588,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "value": "5a8c80f8c698300375c76ddb",
                 "children": [
                     {
-                        "label": "Public Affairs, Public Policy and Public Administration (all)",
+                        "label": "Public Affairs, Public Policy and Public Administration (general)",
                         "value": "5a8c80f8c698300375c76ddb",
                     },
                     {"label": "Defense and Security Studies", "value": "5a8c80f9c698300375c76df2"},
@@ -633,7 +638,7 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
                 "label": "Sociology",
                 "value": "5a8c80fac698300375c76e20",
                 "children": [
-                    {"label": "Sociology (all)", "value": "5a8c80fac698300375c76e20"},
+                    {"label": "Sociology (general)", "value": "5a8c80fac698300375c76e20"},
                     {"label": "Aging and the Life Course", "value": "5a8c80fac698300375c76e46"},
                     {"label": "Alcohol, Drugs, Tobacco", "value": "5a8c80fac698300375c76e3a"},
                     {
@@ -740,14 +745,14 @@ SOCARXIV_CATEGORY_TREE: List[Dict] = [
 def _build_code_to_label() -> Dict[str, str]:
     """Build a flat code → human-readable label mapping.
 
-    A parent's id appears twice, on the parent and on its (all) leaf;
-    the parent's own label is kept.
+    A parent's id appears twice, on the parent and on its (general) leaf;
+    the leaf comes later, so its label is kept.
     """
     out: Dict[str, str] = {}
 
     def walk(nodes):
         for node in nodes:
-            out.setdefault(node["value"], node["label"])
+            out[node["value"]] = node["label"]
             walk(node.get("children", []))
 
     walk(SOCARXIV_CATEGORY_TREE)
@@ -758,7 +763,7 @@ SOCARXIV_CODE_TO_LABEL: Dict[str, str] = _build_code_to_label()
 
 
 def _build_leaf_codes() -> set:
-    """Return the set of leaf category codes, including the (all) leaves."""
+    """Return the set of leaf category codes, including the (general) leaves."""
     leaves: set = set()
 
     def walk(nodes):

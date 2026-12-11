@@ -33,6 +33,23 @@ class ProfileListSourceLabelTests(TestCase):
         self.assertTrue(resp.context["show_source_labels"])
 
 
+class ProfileListCategoryLabelTests(TestCase):
+    """Categories on the profile list are named as on the picker."""
+
+    def test_socarxiv_parent_is_named_general(self):
+        user = PBUser.objects.create_user(email="general@example.com", password="SecurePass123!")
+        self.client.login(username="general@example.com", password="SecurePass123!")
+        sociology = "5a8c80fac698300375c76e20"
+        Profile.objects.create(user=user, name="A", source_categories={"socarxiv": [sociology]})
+        with patch("core.sources.enabled_names", return_value=["arxiv", "socarxiv"]):
+            resp = self.client.get("/profiles/")
+        [item] = resp.context["profile_data"]
+        self.assertEqual(
+            item["categories_display"], [{"source": "SocArXiv", "labels": ["Sociology (general)"]}]
+        )
+        self.assertContains(resp, "Sociology (general)")
+
+
 class ProfileListDisabledSourceTests(TestCase):
     """Categories for a disabled source are hidden, as on the edit page, but kept.
 

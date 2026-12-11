@@ -97,7 +97,7 @@ def test_evening_post_is_dated_by_its_eastern_day():
 
 
 def test_categories_hold_every_subject_on_every_path_once():
-    """A parent's (all) leaf must match the papers labeled with its children."""
+    """A parent's (general) leaf must match the papers labeled with its children."""
     record = _record(subjects=[[PARENT, CHILD], [PARENT, OTHER]])
     assert _entry_from_record(record, "socarxiv", "socarxiv").categories == [
         "parent",

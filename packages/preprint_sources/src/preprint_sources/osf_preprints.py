@@ -157,7 +157,7 @@ def _entry_from_record(record: dict, provider: str, source: str) -> Optional[Pap
         url=f"{_SITE}/preprints/{provider}/{guid}",
         pdf_url=_pdf_url(file["id"]) if file else "",
         authors=_author_names(record["embeds"]["bibliographic_contributors"]["data"]),
-        # Every subject on every path, so a parent's (all) leaf also matches the papers below it.
+        # Every subject on every path, so a parent's (general) leaf also matches the papers below it.
         categories=list(dict.fromkeys(node["id"] for path in attrs["subjects"] for node in path)),
         published=datetime.combine(run_day, time(), _EASTERN).isoformat(),
         source=source,
