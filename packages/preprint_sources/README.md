@@ -62,10 +62,7 @@ for provider in enabled_search_providers():
    Registering a source adds a choice to `Paper.source`, so Django needs a
    choices-only `AlterField` (see `0016_alter_paper_source`). It changes no
    SQL, but without it `makemigrations --check` fails and the next unrelated
-   migration picks up the change. Until
-   [#173](https://github.com/SU-OSPO/preprint-bot/issues/173) is fixed, the
-   generated file also contains an unrelated `sent_in_email` `AlterField`;
-   delete that operation before committing.
+   migration picks up the change.
 4. Add its name to `PREPRINT_ENABLED_SOURCES` for both the web app and the
    pipeline, and reinstall this package into both environments (see the root
    README's "Enabling Preprint Sources").
