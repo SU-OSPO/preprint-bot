@@ -157,8 +157,10 @@ def _entry_from_record(record: dict, provider: str, source: str) -> Optional[Pap
         url=f"{_SITE}/preprints/{provider}/{guid}",
         pdf_url=_pdf_url(file["id"]) if file else "",
         authors=_author_names(record["embeds"]["bibliographic_contributors"]["data"]),
-        # Every subject on every path, so a parent's (general) leaf also matches the papers below it.
-        categories=list(dict.fromkeys(node["id"] for path in attrs["subjects"] for node in path)),
+        # The subjects the author chose: the last of each path. A path stops at a parent
+        # only if the author chose nothing below it, so "Sociology (general)" matches
+        # only the papers filed under Sociology itself.
+        categories=list(dict.fromkeys(path[-1]["id"] for path in attrs["subjects"])),
         published=datetime.combine(run_day, time(), _EASTERN).isoformat(),
         source=source,
         # published is shifted to the run day, so keep the posting day too, as for bioRxiv.

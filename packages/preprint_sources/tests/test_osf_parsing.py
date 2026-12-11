@@ -59,7 +59,7 @@ def test_entry_from_first_version():
             "?url=https%3A%2F%2Fosf.io%2Fdownload%2Ffile1%2F%3Fdirect%26mode%3Drender&format=pdf"
         ),
         authors=["Ann Lee", "Bo Chen"],
-        categories=["parent", "child"],
+        categories=["child"],
         published="2026-11-25T00:00:00-05:00",
         source="socarxiv",
         metadata={"posted": "2026-11-24"},
@@ -96,11 +96,13 @@ def test_evening_post_is_dated_by_its_eastern_day():
     assert entry.metadata["posted"] == "2026-11-29"
 
 
-def test_categories_hold_every_subject_on_every_path_once():
-    """A parent's (general) leaf must match the papers labeled with its children."""
+def test_categories_hold_the_last_subject_of_each_path():
+    """The parents above a chosen subject are left out, so their (general) rows don't match it."""
     record = _record(subjects=[[PARENT, CHILD], [PARENT, OTHER]])
-    assert _entry_from_record(record, "socarxiv", "socarxiv").categories == [
-        "parent",
-        "child",
-        "other",
-    ]
+    assert _entry_from_record(record, "socarxiv", "socarxiv").categories == ["child", "other"]
+
+
+def test_a_path_that_stops_at_a_parent_gives_the_parent():
+    """A paper filed under a parent alone is what that parent's (general) row matches."""
+    record = _record(subjects=[[PARENT], [OTHER]])
+    assert _entry_from_record(record, "socarxiv", "socarxiv").categories == ["parent", "other"]

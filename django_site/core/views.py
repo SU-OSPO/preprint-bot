@@ -52,14 +52,12 @@ from .models import (
     Summary,
 )
 from .sources import (
-    ancestors_by_source,
     category_label,
     category_trees,
     code_to_label_by_source,
     enabled_selections,
     enabled_source,
     leaf_codes_by_source,
-    most_specific_codes,
     multiple_sources_enabled,
     order_source_names,
     paper_source_context,
@@ -1513,12 +1511,9 @@ def recommendations_view(request):
     # Query all recommendations for this profile (or all)
     recs = _query_profile_recommendations(pb_user, selected_profile)
 
-    # Serialize for JS: received_date becomes an ISO string, and tag_codes holds
-    # the codes shown as tags. categories stays whole for the filter pills.
-    ancestors = ancestors_by_source()
+    # Serialize for JS — convert received_date to ISO string, drop it
     for r in recs:
         r["received_iso"] = r.pop("received_date").isoformat()
-        r["tag_codes"] = most_specific_codes(r["categories"] or [], ancestors.get(r["source"], {}))
 
     # Categories for the filter pills, grouped by source.
     scoped = [selected_profile] if selected_profile else list(profiles)

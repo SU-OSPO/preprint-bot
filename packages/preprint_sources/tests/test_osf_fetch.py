@@ -22,7 +22,7 @@ def _contributors(count, total=None):
     }
 
 
-def _record(guid, version=1, subject="child", contributors=None):
+def _record(guid, version=1, subject="child", contributors=None, path=None):
     return {
         "id": f"{guid}_v{version}",
         "attributes": {
@@ -30,7 +30,7 @@ def _record(guid, version=1, subject="child", contributors=None):
             "title": "T",
             "description": "",
             "date_published": "2026-11-24T15:00:00.000000",
-            "subjects": [[{"id": subject, "text": "S"}]],
+            "subjects": [[{"id": s, "text": "S"} for s in path or [subject]]],
         },
         "relationships": {"primary_file": {"data": {"id": "f", "type": "files"}}},
         "embeds": {"bibliographic_contributors": contributors or _contributors(1)},
@@ -74,6 +74,15 @@ class TestFetchByDate:
         out = await SocarxivSource().fetch_by_date(date(2026, 11, 24), ["child"])
         assert [e.source_id for e in out] == ["keep"]
         assert mock_get_all.await_count == 1
+
+    async def test_parent_matches_only_papers_filed_under_it_alone(self, mock_get_all, _mock_sleep):
+        """Following "Sociology (general)" brings papers filed under Sociology, not below it."""
+        mock_get_all.return_value = [
+            _record("general", path=["sbs", "sociology"]),
+            _record("below", path=["sbs", "sociology", "migration"]),
+        ]
+        out = await SocarxivSource().fetch_by_date(date(2026, 11, 24), ["sociology"])
+        assert [e.source_id for e in out] == ["general"]
 
     async def test_more_than_ten_authors_are_fetched_in_full(self, mock_get_all, mock_sleep):
         everyone = _contributors(12)["data"]

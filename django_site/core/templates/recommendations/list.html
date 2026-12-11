@@ -315,9 +315,9 @@ function renderCard(r, showDate) {
     + '<span class="score-badge">' + r.score.toFixed(3) + '</span>'
     + '</div>';
 
-  if (r.tag_codes && r.tag_codes.length) {
+  if (r.categories && r.categories.length) {
     html += '<div style="margin-bottom:.35rem;">';
-    r.tag_codes.forEach(c => { html += '<span class="tag">' + esc(catLabel(r.source, c)) + '</span>'; });
+    r.categories.forEach(c => { html += '<span class="tag">' + esc(catLabel(r.source, c)) + '</span>'; });
     html += '</div>';
   }
 

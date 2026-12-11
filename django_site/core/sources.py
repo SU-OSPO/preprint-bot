@@ -152,37 +152,6 @@ def code_to_label_by_source() -> Dict[str, Dict[str, str]]:
     }
 
 
-def ancestors_by_source() -> Dict[str, Dict[str, frozenset]]:
-    """Category code to the codes above it in its tree, nested per source.
-
-    A (general) leaf repeats its parent's code one level down. The first entry
-    for a code is kept, so a parent never counts as its own ancestor.
-    """
-
-    def walk(nodes, above, out):
-        for node in nodes:
-            out.setdefault(node["value"], above)
-            walk(node.get("children") or [], above | {node["value"]}, out)
-        return out
-
-    return {src.name: walk(src.category_tree(), frozenset(), {}) for src in enabled_sources()}
-
-
-def most_specific_codes(codes: List[str], ancestors: Dict[str, frozenset]) -> List[str]:
-    """*codes* minus those implied by a more specific code in the same list.
-
-    A paper's categories hold every subject on its paths, so that a parent's
-    (general) leaf matches it. Its tags show only the last subject of each path,
-    and those are the codes kept here: OSF stores a paper's subjects as one set
-    and returns a path for each subject with nothing below it in the set, so a
-    parent filed together with a subject below it has no path of its own.
-
-    Order is kept, and a code not in the tree is kept as is.
-    """
-    implied = set().union(*(ancestors.get(code, ()) for code in codes))
-    return [code for code in codes if code not in implied]
-
-
 def multiple_sources_enabled() -> bool:
     """Whether more than one source is turned on."""
     return len(enabled_names()) > 1
