@@ -30,6 +30,14 @@ def _versions(*versions):
     ]
 
 
+_LATEST = _entry_from_versions(
+    _versions(("1", "2026-10-19"), ("2", "2026-11-02")),
+    "https://www.biorxiv.org",
+    "biorxiv",
+)
+PDF_URL = f"https://www.biorxiv.org/content/{DOI}v2.full.pdf"
+
+
 @patch.dict(os.environ, {"PREPRINT_ENABLED_SOURCES": "arxiv,biorxiv,medrxiv"})
 class RxivAddByIdTests(TestCase):
     def setUp(self):
@@ -52,17 +60,7 @@ class RxivAddByIdTests(TestCase):
             HTTP_X_REQUESTED_WITH="XMLHttpRequest",
         )
 
-    @patch.object(
-        BiorxivSource,
-        "fetch_one",
-        new=AsyncMock(
-            return_value=_entry_from_versions(
-                _versions(("1", "2026-10-19"), ("2", "2026-11-02")),
-                "https://www.biorxiv.org",
-                "biorxiv",
-            )
-        ),
-    )
+    @patch.object(BiorxivSource, "fetch_one", new=AsyncMock(return_value=_LATEST))
     @patch("requests.get")
     def test_adds_latest_version_from_a_biorxiv_url(self, mock_get):
         mock_get.return_value = Mock(
@@ -78,9 +76,7 @@ class RxivAddByIdTests(TestCase):
         self.assertEqual(paper["source_id"], DOI)
         self.assertEqual(paper["landing_url"], f"https://www.biorxiv.org/content/{DOI}")
         # The newest version's PDF, dated by the first version's posting day
-        self.assertEqual(
-            mock_get.call_args.args[0], f"https://www.biorxiv.org/content/{DOI}v2.full.pdf"
-        )
+        self.assertEqual(mock_get.call_args.args[0], PDF_URL)
         stored = Paper.objects.get(pk=paper["id"])
         self.assertEqual(stored.submitted_date.date().isoformat(), "2026-10-19")
 
@@ -103,3 +99,56 @@ class RxivAddByIdTests(TestCase):
         self.assertContains(resp, 'data-tab="byid-')
         self.assertContains(resp, ">bioRxiv</option>")
         self.assertContains(resp, ">medRxiv</option>")
+
+    @patch.object(BiorxivSource, "fetch_one", new=AsyncMock(return_value=_LATEST))
+    @patch("requests.get")
+    def test_refused_pdf_points_to_upload(self, mock_get):
+        # bioRxiv's Cloudflare answers scripted PDF requests with 429.
+        mock_get.return_value = Mock(status_code=429, headers={}, content=b"error code: 1015")
+        resp = self._ajax_add(f"https://www.biorxiv.org/content/{DOI}v1", "biorxiv")
+
+        self.assertEqual(resp.status_code, 400)
+        data = resp.json()
+        self.assertIn("bioRxiv refused", data["error"])
+        self.assertIn("Upload PDF", data["error"])
+        self.assertEqual(data["pdf_url"], PDF_URL)
+        self.assertFalse(Paper.objects.exists())
+
+    @patch.object(BiorxivSource, "fetch_one", new=AsyncMock(return_value=_LATEST))
+    @patch("requests.get")
+    def test_refused_pdf_message_without_ajax(self, mock_get):
+        mock_get.return_value = Mock(status_code=403, headers={}, content=b"")
+        resp = self.client.post(
+            f"/profiles/{self.profile.pk}/add-by-id/",
+            {"source_ids": DOI, "source": "biorxiv"},
+            follow=True,
+        )
+        text = " ".join(str(m) for m in resp.context["messages"])
+        self.assertIn("Upload PDF", text)
+        self.assertIn(PDF_URL, text)
+
+    @patch.object(BiorxivSource, "fetch_one", new=AsyncMock(return_value=_LATEST))
+    @patch("requests.get")
+    def test_pdf_saved_whatever_its_content_type(self, mock_get):
+        mock_get.return_value = Mock(
+            status_code=200,
+            content=b"%PDF-1.7 served as octet-stream",
+            headers={"Content-Type": "application/octet-stream"},
+            raise_for_status=Mock(),
+        )
+        resp = self._ajax_add(DOI, "biorxiv")
+        self.assertEqual(resp.status_code, 200)
+
+    @patch.object(BiorxivSource, "fetch_one", new=AsyncMock(return_value=_LATEST))
+    @patch("requests.get")
+    def test_non_pdf_is_a_plain_failure(self, mock_get):
+        mock_get.return_value = Mock(
+            status_code=200,
+            content=b"<html>challenge</html>",
+            headers={"Content-Type": "application/pdf"},
+            raise_for_status=Mock(),
+        )
+        resp = self._ajax_add(DOI, "biorxiv")
+        self.assertEqual(resp.status_code, 400)
+        self.assertNotIn("pdf_url", resp.json())
+        self.assertFalse(Paper.objects.exists())

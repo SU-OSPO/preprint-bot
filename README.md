@@ -24,7 +24,7 @@ Preprint Bot addresses the challenge of information discovery in academic resear
 ### User Features
 - **Profile Management**: Create profiles with categories, frequency, and thresholds
 - **Paper Upload**: Upload personal papers (PDFs) organized by profile
-- **Add by ID**: Add papers to a profile by arXiv ID, or by bioRxiv/medRxiv DOI or URL
+- **Add by ID**: Add papers to a profile by arXiv ID, or by bioRxiv/medRxiv DOI or URL. If the server refuses the PDF download (bioRxiv and medRxiv rate-limit scripted downloads), the app links the PDF so the user can download it and use Paper Upload instead
 - **Smart Filtering**: Filter recommendations by date, score, and categories
 - **Email Digests**: Automated email notifications with top recommendations
 
