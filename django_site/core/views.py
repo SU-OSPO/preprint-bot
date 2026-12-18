@@ -25,6 +25,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
+from preprint_sources.settings import USER_AGENT
 
 from .auth_backend import (
     authenticate_pbuser,
@@ -1185,18 +1186,30 @@ def paper_add_by_id_view(request, profile_id):
     if is_ajax:
         # AJAX: process a single ID and return the paper info
         sid = source_ids[0]
-        papers, failed = _download_source_papers(pb_user, profile, source, [sid])
+        papers, failed, refused = _download_source_papers(pb_user, profile, source, [sid])
+        if sid in refused:
+            return JsonResponse(
+                {
+                    "ok": False,
+                    "error": _refused_message(source, sid),
+                    "pdf_url": refused[sid],
+                },
+                status=400,
+            )
         if failed or not papers:
             return JsonResponse({"ok": False, "error": f"Failed to download {sid}."}, status=400)
         # The helper hands back the row it linked, which after SHA-256 dedup
         # may be an existing paper under a different source or id.
         return JsonResponse({"ok": True, "paper": _paper_json(papers[0])})
 
-    papers, failed = _download_source_papers(pb_user, profile, source, source_ids)
+    papers, failed, refused = _download_source_papers(pb_user, profile, source, source_ids)
     if papers:
         messages.success(request, f"Added {len(papers)} paper(s) from {source.label}.")
     for fid in failed:
-        messages.warning(request, f"Failed to download {fid}.")
+        if fid in refused:
+            messages.warning(request, f"{_refused_message(source, fid)} PDF: {refused[fid]}")
+        else:
+            messages.warning(request, f"Failed to download {fid}.")
 
     return redirect(_safe_next(request, "profile_list"))
 
@@ -1207,6 +1220,14 @@ def _add_by_id_error(request, is_ajax, message):
         return JsonResponse({"ok": False, "error": message}, status=400)
     messages.error(request, message)
     return redirect(_safe_next(request, "profile_list"))
+
+
+def _refused_message(source, sid) -> str:
+    """Tell the user to fetch a refused PDF themselves and upload it."""
+    return (
+        f"{source.label} refused the server's download of {sid}. "
+        "Open the PDF in your browser, save it, and add it with Upload PDF."
+    )
 
 
 def _paper_json(paper):
@@ -1258,7 +1279,9 @@ def _download_source_papers(pb_user, profile, source, source_ids):
     """Download PDFs for a list of source IDs, deduplicating by SHA-256.
 
     Creates Paper rows and links them to the profile's corpus.
-    Returns (papers, failed_ids).
+    Returns (papers, failed_ids, refused), where *refused* maps each failed id
+    whose PDF host rejected the request (403/429, e.g. bioRxiv's Cloudflare
+    rate limit) to its PDF URL, so the user can download it themselves.
     """
     import logging
     import requests as http_requests
@@ -1277,6 +1300,7 @@ def _download_source_papers(pb_user, profile, source, source_ids):
 
     papers = []
     failed = []
+    refused = {}
     for i, sid in enumerate(source_ids):
         # Respect the source's published rate limit between requests
         if i > 0 and delay:
@@ -1287,7 +1311,14 @@ def _download_source_papers(pb_user, profile, source, source_ids):
             failed.append(sid)
             continue
         try:
-            resp = http_requests.get(entry.pdf_url, timeout=30)
+            resp = http_requests.get(entry.pdf_url, headers={"User-Agent": USER_AGENT}, timeout=30)
+            if resp.status_code in (403, 429):
+                logger.warning(
+                    "%s refused the PDF for %s (HTTP %s)", source.name, sid, resp.status_code
+                )
+                refused[sid] = entry.pdf_url
+                failed.append(sid)
+                continue
             resp.raise_for_status()
             # Reject early if Content-Length header exceeds limit
             content_length = resp.headers.get("Content-Length")
@@ -1297,7 +1328,8 @@ def _download_source_papers(pb_user, profile, source, source_ids):
                 )
                 failed.append(sid)
                 continue
-            if "application/pdf" not in resp.headers.get("Content-Type", ""):
+            # Every PDF starts with "%PDF-"; some servers don't label it application/pdf
+            if not resp.content.startswith(b"%PDF-"):
                 logger.warning("%s returned non-PDF content for %s", source.name, sid)
                 failed.append(sid)
                 continue
@@ -1338,7 +1370,7 @@ def _download_source_papers(pb_user, profile, source, source_ids):
         except Exception:
             logger.exception("Failed to download %s PDF %s", source.name, sid)
             failed.append(sid)
-    return papers, failed
+    return papers, failed, refused
 
 
 @pbuser_required

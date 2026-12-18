@@ -414,7 +414,11 @@ async function addPapersById(items, addUrl, profileId, progressEl, submitBtn, fo
         if (box) updateSelectionCount(box);
       } else {
         errors.add(key);
-        logEl.innerHTML += '<div style="color:var(--danger);">&#10007; ' + esc(aid) + ': ' + esc(data.error || 'Unknown error') + '</div>';
+        /* a refused download comes with its PDF link, for the user to fetch and upload */
+        const pdfLink = /^https?:\/\//.test(data.pdf_url || '')
+          ? ' <a href="' + esc(data.pdf_url).replace(/"/g, '&quot;') + '" target="_blank" rel="noopener">Open PDF</a>'
+          : '';
+        logEl.innerHTML += '<div style="color:var(--danger);">&#10007; ' + esc(aid) + ': ' + esc(data.error || 'Unknown error') + pdfLink + '</div>';
         logEl.scrollTop = logEl.scrollHeight;  /* auto-scroll to latest */
       }
     } catch (err) {

@@ -56,7 +56,7 @@ class AddByIdAjaxTests(TestCase):
         paper = Paper.objects.create(
             source_id="2301.00001", sha256="a" * 64, title="A Great Paper", source="arxiv"
         )
-        mock_dl.return_value = ([paper], [])
+        mock_dl.return_value = ([paper], [], {})
         resp = self._ajax_add(self.profile.pk, "2301.00001")
         self.assertEqual(resp.status_code, 200)
         data = resp.json()
@@ -73,7 +73,7 @@ class AddByIdAjaxTests(TestCase):
         paper = Paper.objects.create(
             source_id="2301.00001", sha256="b" * 64, title="First", source="arxiv"
         )
-        mock_dl.return_value = ([paper], [])
+        mock_dl.return_value = ([paper], [], {})
         self._ajax_add(self.profile.pk, "2301.00001, 2301.00002")
         # AJAX handles a single ID: only the first is downloaded.
         self.assertEqual(mock_dl.call_args.args[3], ["2301.00001"])
@@ -83,7 +83,7 @@ class AddByIdAjaxTests(TestCase):
         paper = Paper.objects.create(
             source_id="2301.00001", sha256="e" * 64, title="First", source="arxiv"
         )
-        mock_dl.return_value = ([paper], [])
+        mock_dl.return_value = ([paper], [], {})
         self._ajax_add(self.profile.pk, "2301.00001")
         self.assertEqual(mock_dl.call_args.args[2].name, "arxiv")
 
@@ -99,14 +99,14 @@ class AddByIdAjaxTests(TestCase):
 
     @patch("core.views._download_source_papers")
     def test_ajax_download_failure_returns_400(self, mock_dl):
-        mock_dl.return_value = ([], ["2301.00001"])
+        mock_dl.return_value = ([], ["2301.00001"], {})
         resp = self._ajax_add(self.profile.pk, "2301.00001")
         self.assertEqual(resp.status_code, 400)
         self.assertFalse(resp.json()["ok"])
 
     @patch("core.views._download_source_papers")
     def test_ajax_nothing_linked_returns_400(self, mock_dl):
-        mock_dl.return_value = ([], [])  # neither linked nor reported failed
+        mock_dl.return_value = ([], [], {})  # neither linked nor reported failed
         resp = self._ajax_add(self.profile.pk, "2301.00001")
         self.assertEqual(resp.status_code, 400)
         self.assertFalse(resp.json()["ok"])
@@ -123,7 +123,7 @@ class AddByIdAjaxTests(TestCase):
 
     @patch("core.views._download_source_papers")
     def test_add_other_users_profile_404(self, mock_dl):
-        mock_dl.return_value = ([], [])
+        mock_dl.return_value = ([], [], {})
         other = PBUser.objects.create_user(email="other@example.com", password="SecurePass123!")
         op = Profile.objects.create(user=other, name="OP", source_categories={"arxiv": ["cs.AI"]})
         resp = self._ajax_add(op.pk, "2301.00001")
